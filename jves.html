@@ -141,6 +141,9 @@
         </div>
 
         <div class="flex gap-2">
+            <button id="toggle-rain-btn" class="cyber-btn rounded-lg px-3 py-2 text-xs font-cyber tracking-wider text-pink-200 cursor-pointer">
+                愛心雨: 開
+            </button>
             <button id="toggle-cam-btn" class="cyber-btn rounded-lg px-3 py-2 text-xs font-cyber tracking-wider text-cyan-100 cursor-pointer">
                 開啟鏡頭
             </button>
@@ -193,6 +196,7 @@
         const hudScale = document.getElementById('hud-scale');
         const hudHand = document.getElementById('hud-hand');
         const toggleCamBtn = document.getElementById('toggle-cam-btn');
+        const toggleRainBtn = document.getElementById('toggle-rain-btn');
         const resetViewBtn = document.getElementById('reset-view-btn');
         const camPreviewBox = document.getElementById('cam-preview-box');
         const videoElement = document.getElementById('webcam-video');
@@ -212,6 +216,7 @@
         let autoRotate = true;
         let isHandDetected = false;
         let isCamActive = false;
+        let isRainActive = true;
         let cameraInstance = null;
         let handsInstance = null;
 
@@ -253,7 +258,23 @@
         const heartGroup = new THREE.Group();
         scene.add(heartGroup);
 
-        // 使用經典心形曲線建立 2D 形狀，再擠壓成 3D 核心
+        // 加入 3D 賽博朋克燈光系統，強化立體明暗與高光
+        const ambientLight = new THREE.AmbientLight(0x402040, 1.2);
+        scene.add(ambientLight);
+
+        const frontLight = new THREE.PointLight(0xff0055, 2.5, 20);
+        frontLight.position.set(3, 3, 5);
+        scene.add(frontLight);
+
+        const cyanLight = new THREE.PointLight(0x00f3ff, 2.2, 20);
+        cyanLight.position.set(-4, -2, 3);
+        scene.add(cyanLight);
+
+        const rimLight = new THREE.PointLight(0xffffff, 1.5, 20);
+        rimLight.position.set(0, 5, -4);
+        scene.add(rimLight);
+
+        // 使用經典心形曲線建立 2D 形狀，再擠壓成飽滿的 3D 核心
         const heartShape = new THREE.Shape();
         const scaleShape = 0.085;
         const segments = 120;
@@ -269,23 +290,27 @@
         }
         heartShape.closePath();
 
-        // 2.1 內部暗色核心愛心 (增加立體感與置中)
+        // 2.1 內部立體光澤核心愛心 (增加厚度與圓潤多段斜角)
         const extrudeSettings = {
-            depth: 0.4,
+            depth: 0.55,
             bevelEnabled: true,
-            bevelSegments: 3,
-            steps: 1,
-            bevelSize: 0.15,
-            bevelThickness: 0.2
+            bevelSegments: 10,
+            steps: 2,
+            bevelSize: 0.28,
+            bevelThickness: 0.42
         };
         const heartCoreGeo = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
         heartCoreGeo.computeBoundingBox();
         heartCoreGeo.center();
 
-        const coreMat = new THREE.MeshBasicMaterial({
-            color: 0x240418,
+        const coreMat = new THREE.MeshStandardMaterial({
+            color: 0x3b0522,
+            emissive: 0x220011,
+            emissiveIntensity: 0.6,
+            metalness: 0.65,
+            roughness: 0.22,
             transparent: true,
-            opacity: 0.9
+            opacity: 0.92
         });
         const coreMesh = new THREE.Mesh(heartCoreGeo, coreMat);
         heartGroup.add(coreMesh);
@@ -295,15 +320,15 @@
             color: 0xff0055,
             wireframe: true,
             transparent: true,
-            opacity: 0.45
+            opacity: 0.35
         });
         const wireMesh = new THREE.Mesh(heartCoreGeo, wireMat);
-        wireMesh.scale.set(1.04, 1.04, 1.04);
+        wireMesh.scale.set(1.03, 1.03, 1.03);
         heartGroup.add(wireMesh);
 
-        // 2.3 表面全息立體粒子雲 (霓虹桃紅、青色與紫色)
+        // 2.3 真正的 3D 飽滿心形表面粒子雲 (前後立體凸起)
         const pointsGeo = new THREE.BufferGeometry();
-        const pointCount = 2600;
+        const pointCount = 3200;
         const positions = new Float32Array(pointCount * 3);
         const colors = new Float32Array(pointCount * 3);
 
@@ -313,15 +338,20 @@
 
         for (let i = 0; i < pointCount; i++) {
             const t = Math.random() * Math.PI * 2;
-            const u = 0.85 + Math.random() * 0.28;
-            const zLayer = (Math.random() - 0.5) * 1.1;
+            const phi = Math.random() * Math.PI; // 用於 3D 厚度飽滿度
+            const sinPhi = Math.sin(phi);
+            const cosPhi = Math.cos(phi);
 
-            const px = 16 * Math.pow(Math.sin(t), 3) * 0.095 * u;
-            const py = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.095 * u;
-            const pz = zLayer * (0.45 + 0.55 * (1 - Math.abs(Math.sin(t)) * 0.2));
+            // 略微浮出在實體核心表面形成全息光暈
+            const u = 1.02 + Math.random() * 0.16;
+
+            const px = 16 * Math.pow(Math.sin(t), 3) * 0.095 * sinPhi * u;
+            const py = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.095 * sinPhi * u;
+            // 依據球面角度計算前後凸起的立體 Z 深度
+            const pz = 0.92 * cosPhi * (0.6 + 0.4 * Math.abs(Math.sin(t))) * u;
 
             positions[i * 3] = px;
-            positions[i * 3 + 1] = py + 0.12;
+            positions[i * 3 + 1] = py + 0.1;
             positions[i * 3 + 2] = pz;
 
             const rand = Math.random();
@@ -335,10 +365,10 @@
         pointsGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
         const pointsMat = new THREE.PointsMaterial({
-            size: 0.045,
+            size: 0.042,
             vertexColors: true,
             transparent: true,
-            opacity: 0.95
+            opacity: 0.9
         });
         const pointsMesh = new THREE.Points(pointsGeo, pointsMat);
         heartGroup.add(pointsMesh);
@@ -385,6 +415,52 @@
         const starField = new THREE.Points(starGeo, starMat);
         scene.add(starField);
 
+        // 2.6 滿天粉紅色愛心雨
+        const heartRainGroup = new THREE.Group();
+        scene.add(heartRainGroup);
+
+        const miniHeartShape = new THREE.Shape();
+        const miniScale = 0.012;
+        for (let i = 0; i <= 30; i++) {
+            const t = (i / 30) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3) * miniScale;
+            const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * miniScale;
+            if (i === 0) miniHeartShape.moveTo(hx, hy);
+            else miniHeartShape.lineTo(hx, hy);
+        }
+        miniHeartShape.closePath();
+
+        const miniHeartGeo = new THREE.ShapeGeometry(miniHeartShape);
+        const rainHearts = [];
+        const rainCount = 120;
+
+        for (let i = 0; i < rainCount; i++) {
+            const shade = Math.random();
+            const colorHex = shade > 0.5 ? 0xff4da6 : (shade > 0.25 ? 0xff80bf : 0xff007f);
+            const mat = new THREE.MeshBasicMaterial({
+                color: colorHex,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.45 + Math.random() * 0.45
+            });
+            const mesh = new THREE.Mesh(miniHeartGeo, mat);
+            mesh.position.set(
+                (Math.random() - 0.5) * 18,
+                (Math.random() - 0.5) * 14,
+                (Math.random() - 0.5) * 12 - 2
+            );
+            const s = 0.5 + Math.random() * 1.1;
+            mesh.scale.set(s, s, s);
+            mesh.userData = {
+                speedY: 0.02 + Math.random() * 0.04,
+                speedRotY: (Math.random() - 0.5) * 0.04,
+                speedRotZ: (Math.random() - 0.5) * 0.02,
+                swayPhase: Math.random() * Math.PI * 2
+            };
+            heartRainGroup.add(mesh);
+            rainHearts.push(mesh);
+        }
+
         // 立即渲染第一幀
         renderer.render(scene, camera);
 
@@ -424,6 +500,23 @@
             ring1.rotation.z += 0.004;
             ring2.rotation.z -= 0.003;
             starField.rotation.y += 0.0004;
+
+            // 粉紅色愛心雨飄落動畫
+            if (isRainActive) {
+                const now = Date.now() * 0.001;
+                for (let i = 0; i < rainHearts.length; i++) {
+                    const h = rainHearts[i];
+                    h.position.y -= h.userData.speedY;
+                    h.position.x += Math.sin(now + h.userData.swayPhase) * 0.005;
+                    h.rotation.y += h.userData.speedRotY;
+                    h.rotation.z += h.userData.speedRotZ;
+
+                    if (h.position.y < -7) {
+                        h.position.y = 7;
+                        h.position.x = (Math.random() - 0.5) * 18;
+                    }
+                }
+            }
 
             // 更新左下角 HUD
             hudRot.textContent = `${currentRotX.toFixed(2)} / ${currentRotY.toFixed(2)}`;
@@ -467,6 +560,14 @@
             targetRotY = 0;
             targetScale = 1.0;
             showToast('視角已重置');
+        });
+
+        // 粉紅色愛心雨開關按鈕
+        toggleRainBtn.addEventListener('click', () => {
+            isRainActive = !isRainActive;
+            heartRainGroup.visible = isRainActive;
+            toggleRainBtn.textContent = isRainActive ? '愛心雨: 開' : '愛心雨: 關';
+            showToast(isRainActive ? '已開啟粉紅色愛心雨' : '已關閉粉紅色愛心雨');
         });
 
         // ==========================================
