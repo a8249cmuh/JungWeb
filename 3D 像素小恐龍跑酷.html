@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D 像素小恐龍跑酷</title>
+    <!-- 引入復古像素字體 Press Start 2P -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- 引入 Tone.js 用於合成 8-bit BGM 與音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #f7f7f7;
+            font-family: 'Press Start 2P', monospace;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* 像素風格 UI 按鈕 */
+        .pixel-btn {
+            background-color: #535353;
+            color: #ffffff;
+            border: 4px solid #2b2b2b;
+            box-shadow: 0 6px 0 #2b2b2b;
+            transition: transform 0.1s, box-shadow 0.1s;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .pixel-btn:hover {
+            background-color: #6b6b6b;
+        }
+
+        .pixel-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #2b2b2b;
+        }
+
+        /* 復古掃描線濾鏡效果 (極淡，增添氣氛) */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.03) 50%,
+                rgba(0,0,0,0.03)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* 晝夜切換過渡 */
+        #ui-layer {
+            transition: color 0.8s ease;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 3D 渲染畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 掃描線效果 -->
+    <div class="scanlines"></div>
+
+    <!-- 頂部 UI 層 (分數與控制按鈕) -->
+    <div id="ui-layer" class="fixed top-0 left-0 w-full p-4 md:p-6 flex justify-between items-start z-20 pointer-events-none text-[#535353]">
+        <div class="flex flex-col gap-2">
+            <div class="text-xs md:text-base tracking-wider">
+                HI <span id="high-score">00000</span>
+            </div>
+            <div class="text-lg md:text-2xl tracking-wider font-bold">
+                <span id="current-score">00000</span>
+            </div>
+        </div>
+
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="sound-toggle" class="pixel-btn px-3 py-2 text-xs md:text-sm rounded-none" title="開關音效">
+                🔊 ON
+            </button>
+        </div>
+    </div>
+
+    <!-- 開始畫面 Overlay -->
+    <div id="start-screen" class="fixed inset-0 flex flex-col items-center justify-center z-30 bg-[#f7f7f7]/80 backdrop-blur-[2px]">
+        <h1 class="text-2xl md:text-4xl text-[#535353] mb-4 text-center leading-relaxed drop-shadow-sm">
+            3D DINO<br><span class="text-lg md:text-2xl text-[#888]">PIXEL RUN</span>
+        </h1>
+        <p class="text-[10px] md:text-xs text-[#666] mb-8 text-center leading-loose px-4">
+            空白鍵 / ↑ / 點擊：跳躍<br>
+            ↓ / 下滑：蹲下閃避翼手龍
+        </p>
+        <button id="start-btn" class="pixel-btn px-8 py-4 text-sm md:text-base rounded-none">
+            START GAME
+        </button>
+    </div>
+
+    <!-- 遊戲結束 Overlay -->
+    <div id="game-over-screen" class="hidden fixed inset-0 flex flex-col items-center justify-center z-30 bg-black/40 backdrop-blur-[2px]">
+        <div class="bg-[#f7f7f7] border-4 border-[#535353] p-6 md:p-10 flex flex-col items-center shadow-[0_8px_0_#2b2b2b]">
+            <h2 class="text-xl md:text-3xl text-[#535353] mb-6 tracking-widest">GAME OVER</h2>
+            <div class="text-xs md:text-sm text-[#535353] mb-2">
+                SCORE: <span id="final-score">00000</span>
+            </div>
+            <div class="text-xs md:text-sm text-[#888] mb-8">
+                BEST: <span id="final-high-score">00000</span>
+            </div>
+            <button id="restart-btn" class="pixel-btn px-6 py-3 text-xs md:text-sm rounded-none">
+                PLAY AGAIN
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 底部手機觸控輔助按鈕 (僅在窄螢幕顯示) -->
+<div class="fixed bottom-6 left-0 w-full flex justify-between px-6 z-20 md:hidden pointer-events-none">
+    <button id="touch-duck" class="pointer-events-auto w-16 h-16 bg-[#535353]/70 border-4 border-[#2b2b2b] text-white text-xl flex items-center justify-center active:bg-[#2b2b2b]">
+        ▼
+    </button>
+    <button id="touch-jump" class="pointer-events-auto w-16 h-16 bg-[#535353]/70 border-4 border-[#2b2b2b] text-white text-xl flex items-center justify-center active:bg-[#2b2b2b]">
+        ▲
+    </button>
+</div>
+
+<script>
+    /**
+     * 3D 像素 Google 小恐龍跑酷遊戲
+     * 使用 Three.js 建立體素 (Voxel) 角色與場景
+     * 使用 Tone.js 即時合成 8-bit 音樂與音效
+     */
+
+    // --- 遊戲核心變數 ---
+    let scene, camera, renderer;
+    let dino, dinoGroup, leftLeg, rightLeg, headGroup, bodyMesh;
+    let groundGroup, obstacles = [], clouds = [], dustParticles = [];
+    let isGameRunning = false;
+    let isGameOver = false;
+    let score = 0;
+    let highScore = 0;
+    let gameSpeed = 16; // 初始前進速度
+    const BASE_SPEED = 16;
+    const MAX_SPEED = 36;
+    let isNight = false;
+
+    // 物理與動作狀態
+    let dinoVelocityY = 0;
+    const GRAVITY = -48;
+    const JUMP_FORCE = 18.5;
+    let isGrounded = true;
+    let isDucking = false;
+    let runCycle = 0;
+    let spawnTimer = 0;
+    let cloudTimer = 0;
+
+    // 相機拖拽旋轉控制變數
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+    let cameraOffsetAngle = 0;
+    let cameraHeightOffset = 0;
+
+    // 音效系統 (Tone.js)
+    let soundEnabled = true;
+    let bgmLoop = null;
+    let melodySynth, bassSynth, sfxSynth;
+    let audioInitialized = false;
+
+    // DOM 元素
+    const canvas = document.getElementById('gameCanvas');
+    const scoreEl = document.getElementById('current-score');
+    const highScoreEl = document.getElementById('high-score');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const finalScoreEl = document.getElementById('final-score');
+    const finalHighScoreEl = document.getElementById('final-high-score');
+    const soundToggleBtn = document.getElementById('sound-toggle');
+    const uiLayer = document.getElementById('ui-layer');
+
+    // 讀取最高分
+    try {
+        highScore = parseInt(localStorage.getItem('dino3d_highscore')) || 0;
+        highScoreEl.textContent = formatScore(highScore);
+    } catch (e) {
+        console.warn('無法讀取 localStorage');
+    }
+
+    function formatScore(num) {
+        return Math.floor(num).toString().padStart(5, '0');
+    }
+
+    // --- 8-bit 音樂與音效系統 ---
+    async function initAudio() {
+        if (audioInitialized) return;
+        await Tone.start();
+
+        // 主旋律方波合成器 (經典 8-bit 音色)
+        melodySynth = new Tone.Synth({
+            oscillator: { type: 'square' },
+            envelope: { attack: 0.01, decay: 0.08, sustain: 0.2, release: 0.05 },
+            volume: -14
+        }).toDestination();
+
+        // 低音三角波合成器
+        bassSynth = new Tone.Synth({
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.1, sustain: 0.3, release: 0.05 },
+            volume: -10
+        }).toDestination();
+
+        // 音效合成器
+        sfxSynth = new Tone.Synth({
+            oscillator: { type: 'square' },
+            envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.05 },
+            volume: -10
+        }).toDestination();
+
+        // 輕快的 8-bit 跑酷 BGM 樂譜
+        const melodyNotes = [
+            "C5", null, "E5", "G5", "A5", null, "G5", null,
+            "E5", null, "C5", "D5", "E5", null, null, null,
+            "F5", null, "A5", "C6", "B5", null, "A5", null,
+            "G5", null, "F5", "E5", "D5", null, "G4", null
+        ];
+
+        const bassNotes = [
+            "C3", null, "G3", null, "C3", null, "G3", null,
+            "A2", null, "E3", null, "A2", null, "E3", null,
+            "F2", null, "C3", null, "F2", null, "C3", null,
+            "G2", null, "D3", null, "G2", null, "B2", null
+        ];
+
+        let step = 0;
+        bgmLoop = new Tone.Loop((time) => {
+            if (!soundEnabled || !isGameRunning) return;
+
+            const mNote = melodyNotes[step % melodyNotes.length];
+            const bNote = bassNotes[step % bassNotes.length];
+
+            if (mNote) melodySynth.triggerAttackRelease(mNote, "16n", time);
+            if (bNote) bassSynth.triggerAttackRelease(bNote, "8n", time);
+
+            step++;
+        }, "8n");
+
+        Tone.Transport.bpm.value = 145;
+        audioInitialized = true;
+    }
+
+    function startBGM() {
+        if (!audioInitialized) return;
+        Tone.Transport.bpm.value = 145;
+        bgmLoop.start(0);
+        Tone.Transport.start();
+    }
+
+    function stopBGM() {
+        if (!audioInitialized) return;
+        Tone.Transport.stop();
+        if (bgmLoop) bgmLoop.stop();
+    }
+
+    function playSFX(type) {
+        if (!soundEnabled || !audioInitialized) return;
+        const now = Tone.now();
+        if (type === 'jump') {
+            sfxSynth.triggerAttackRelease("C5", "16n", now);
+            sfxSynth.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+        } else if (type === 'score') {
+            sfxSynth.triggerAttackRelease("E5", "16n", now);
+            sfxSynth.triggerAttackRelease("A5", "8n", now + 0.08);
+        } else if (type === 'gameover') {
+            sfxSynth.triggerAttackRelease("G3", "16n", now);
+            sfxSynth.triggerAttackRelease("E3", "16n", now + 0.1);
+            sfxSynth.triggerAttackRelease("C3", "4n", now + 0.2);
+        }
+    }
+
+    // --- Three.js 場景初始化 ---
+    function initThree() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf7f7f7);
+        scene.fog = new THREE.Fog(0xf7f7f7, 25, 75);
+
+        // 相機設置 (微俯視的側面 3/4 視角，最能展現 3D 立體感與跑酷判斷)
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(-7, 6.5, 16);
+        camera.lookAt(2, 1.8, 0);
+
+        // 渲染器
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // 燈光
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 15);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 50;
+        dirLight.shadow.camera.left = -20;
+        dirLight.shadow.camera.right = 20;
+        dirLight.shadow.camera.top = 15;
+        dirLight.shadow.camera.bottom = -15;
+        scene.add(dirLight);
+
+        // 建立地面與裝飾
+        createGround();
+        // 建立 3D 像素小恐龍
+        createPixelDino();
+        // 預先生成幾朵像素雲
+        for (let i = 0; i < 6; i++) {
+            spawnCloud(Math.random() * 60 - 10);
+        }
+
+        // 綁定視窗縮放事件
+        window.addEventListener('resize', onWindowResize);
+        // 綁定滑鼠旋轉相機事件
+        setupCameraDrag();
+    }
+
+    // --- 建立 3D 像素地面 ---
+    function createGround() {
+        groundGroup = new THREE.Group();
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 1 });
+        const lineMat = new THREE.MeshStandardMaterial({ color: 0x535353, roughness: 1 });
+
+        // 主跑道地板
+        const floorGeo = new THREE.BoxGeometry(120, 1, 16);
+        const floor = new THREE.Mesh(floorGeo, groundMat);
+        floor.position.set(20, -0.5, 0);
+        floor.receiveShadow = true;
+        groundGroup.add(floor);
+
+        // 像素風跑道邊線與碎石
+        for (let i = -30; i < 80; i += 1.5) {
+            // 跑道中央裝飾條紋
+            if (Math.random() > 0.3) {
+                const pebbleGeo = new THREE.BoxGeometry(
+                    0.2 + Math.random() * 0.4,
+                    0.12,
+                    0.2 + Math.random() * 0.3
+                );
+                const pebble = new THREE.Mesh(pebbleGeo, lineMat);
+                pebble.position.set(i, 0.06, (Math.random() - 0.5) * 8);
+                if (Math.abs(pebble.position.z) > 1.2) { // 避開正中央腳下
+                    groundGroup.add(pebble);
+                }
+            }
+        }
+        scene.add(groundGroup);
+    }
+
+    // --- 建立體素 (Voxel) Google 小恐龍 ---
+    function createPixelDino() {
+        dinoGroup = new THREE.Group();
+        const dinoMat = new THREE.MeshStandardMaterial({ color: 0x535353, roughness: 0.8 });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xf7f7f7 });
+
+        const box = (w, h, d, x, y, z, mat = dinoMat) => {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        };
+
+        // 身體群組 (蹲下時可整體壓低/前傾)
+        bodyMesh = new THREE.Group();
+        // 軀幹
+        bodyMesh.add(box(1.1, 1.0, 0.8, 0, 1.2, 0));
+        // 尾巴
+        bodyMesh.add(box(0.5, 0.4, 0.6, -0.7, 1.1, 0));
+        bodyMesh.add(box(0.4, 0.3, 0.4, -1.05, 1.25, 0));
+        // 小手臂
+        bodyMesh.add(box(0.4, 0.15, 0.15, 0.65, 1.15, 0.3));
+        bodyMesh.add(box(0.4, 0.15, 0.15, 0.65, 1.15, -0.3));
+        bodyMesh.add(box(0.15, 0.2, 0.15, 0.8, 1.05, 0.3));
+        bodyMesh.add(box(0.15, 0.2, 0.15, 0.8, 1.05, -0.3));
+
+        // 頭部群組
+        headGroup = new THREE.Group();
+        headGroup.position.set(0.35, 1.9, 0);
+        // 頭顱
+        headGroup.add(box(1.0, 0.75, 0.75, 0.2, 0.1, 0));
+        // 嘴部突出
+        headGroup.add(box(0.5, 0.3, 0.65, 0.6, -0.1, 0));
+        // 像素眼睛 (雙側)
+        headGroup.add(box(0.15, 0.15, 0.08, 0.3, 0.22, 0.36, eyeMat));
+        headGroup.add(box(0.15, 0.15, 0.08, 0.3, 0.22, -0.36, eyeMat));
+        bodyMesh.add(headGroup);
+
+        dinoGroup.add(bodyMesh);
+
+        // 左腳與右腳 (獨立出來做跑步動畫)
+        leftLeg = new THREE.Group();
+        leftLeg.position.set(-0.15, 0.7, 0.25);
+        leftLeg.add(box(0.28, 0.7, 0.25, 0, -0.35, 0));
+        leftLeg.add(box(0.4, 0.15, 0.25, 0.08, -0.65, 0));
+        dinoGroup.add(leftLeg);
+
+        rightLeg = new THREE.Group();
+        rightLeg.position.set(-0.15, 0.7, -0.25);
+        rightLeg.add(box(0.28, 0.7, 0.25, 0, -0.35, 0));
+        rightLeg.add(box(0.4, 0.15, 0.25, 0.08, -0.65, 0));
+        dinoGroup.add(rightLeg);
+
+        dinoGroup.position.set(0, 0, 0);
+        scene.add(dinoGroup);
+        dino = dinoGroup;
+    }
+
+    // --- 建立像素仙人掌障礙物 ---
+    function spawnCactus() {
+        const group = new THREE.Group();
+        const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3b7a57, roughness: 0.9 });
+
+        const count = Math.random() > 0.65 && score > 100 ? 2 : 1; // 分數高後有機會出現雙仙人掌
+
+        for (let i = 0; i < count; i++) {
+            const single = new THREE.Group();
+            const h = 1.4 + Math.random() * 0.6;
+            const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, 0.45), cactusMat);
+            trunk.position.y = h / 2;
+            trunk.castShadow = true;
+            single.add(trunk);
+
+            // 左手分支
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.35), cactusMat);
+            leftArm.position.set(-0.35, h * 0.5, 0);
+            leftArm.castShadow = true;
+            single.add(leftArm);
+
+            const leftUp = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 0.35), cactusMat);
+            leftUp.position.set(-0.45, h * 0.5 + 0.3, 0);
+            leftUp.castShadow = true;
+            single.add(leftUp);
+
+            // 右手分支
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.35), cactusMat);
+            rightArm.position.set(0.35, h * 0.65, 0);
+            rightArm.castShadow = true;
+            single.add(rightArm);
+
+            const rightUp = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.4, 0.35), cactusMat);
+            rightUp.position.set(0.45, h * 0.65 + 0.25, 0);
+            rightUp.castShadow = true;
+            single.add(rightUp);
+
+            single.position.x = i * 1.1;
+            group.add(single);
+        }
+
+        group.position.set(42, 0, 0);
+        group.userData = { type: 'cactus', width: count === 2 ? 1.8 : 0.9, height: 1.8 };
+        scene.add(group);
+        obstacles.push(group);
+    }
+
+    // --- 建立像素翼手龍 (Pterodactyl) 障礙物 ---
+    function spawnPtero() {
+        const group = new THREE.Group();
+        const pteroMat = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.8 });
+
+        // 身體
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 0.4), pteroMat);
+        body.castShadow = true;
+        group.add(body);
+
+        // 嘴喙
+        const beak = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.2), pteroMat);
+        beak.position.set(-0.75, 0.05, 0);
+        group.add(beak);
+
+        // 翅膀 (左右)
+        const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.3), pteroMat);
+        leftWing.position.set(0, 0.15, 0.75);
+        leftWing.castShadow = true;
+        group.add(leftWing);
+
+        const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.3), pteroMat);
+        rightWing.position.set(0, 0.15, -0.75);
+        rightWing.castShadow = true;
+        group.add(rightWing);
+
+        // 隨機低飛(需要蹲下)或高飛
+        const flyHeight = Math.random() > 0.5 ? 1.55 : 2.8;
+        group.position.set(45, flyHeight, 0);
+        group.userData = {
+            type: 'ptero',
+            leftWing: leftWing,
+            rightWing: rightWing,
+            flapPhase: 0,
+            width: 1.1,
+            height: 0.5
+        };
+
+        scene.add(group);
+        obstacles.push(group);
+    }
+
+    // --- 建立像素雲朵 ---
+    function spawnCloud(xPos = 50) {
+        const group = new THREE.Group();
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xd8d8d8 });
+
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.8, 1), cloudMat);
+        const c2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1), cloudMat);
+        c2.position.set(0.2, 0.55, 0);
+        group.add(c1, c2);
+
+        group.position.set(xPos, 5.5 + Math.random() * 4, -8 - Math.random() * 12);
+        scene.add(group);
+        clouds.push(group);
+    }
+
+    // --- 滑鼠拖拽旋轉相機角度 ---
+    function setupCameraDrag() {
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+
+            cameraOffsetAngle = Math.max(-0.6, Math.min(0.6, cameraOffsetAngle - deltaX * 0.005));
+            cameraHeightOffset = Math.max(-2, Math.min(5, cameraHeightOffset + deltaY * 0.02));
+
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+    }
+
+    // --- 遊戲控制與物理邏輯 ---
+    function jump() {
+        if (!isGameRunning) return;
+        if (isGrounded) {
+            dinoVelocityY = JUMP_FORCE;
+            isGrounded = false;
+            isDucking = false;
+            playSFX('jump');
+        }
+    }
+
+    function setDuck(active) {
+        if (!isGameRunning) return;
+        isDucking = active;
+        if (active && !isGrounded) {
+            // 空中按蹲下可以快速墜落
+            dinoVelocityY = Math.min(dinoVelocityY, -25);
+        }
+    }
+
+    function startGame() {
+        initAudio(); // 確保由使用者互動觸發 AudioContext
+
+        // 重置遊戲狀態
+        isGameRunning = true;
+        isGameOver = false;
+        score = 0;
+        gameSpeed = BASE_SPEED;
+        isNight = false;
+        updateTheme();
+
+        dinoVelocityY = 0;
+        isGrounded = true;
+        isDucking = false;
+        dino.position.y = 0;
+        spawnTimer = 1.2;
+
+        // 清除舊障礙物
+        obstacles.forEach(obs => scene.remove(obs));
+        obstacles = [];
+
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+
+        scoreEl.textContent = "00000";
+        startBGM();
+    }
+
+    function triggerGameOver() {
+        isGameRunning = false;
+        isGameOver = true;
+        stopBGM();
+        playSFX('gameover');
+
+        if (score > highScore) {
+            highScore = Math.floor(score);
+            highScoreEl.textContent = formatScore(highScore);
+            try {
+                localStorage.setItem('dino3d_highscore', highScore);
+            } catch (e) {}
+        }
+
+        finalScoreEl.textContent = formatScore(score);
+        finalHighScoreEl.textContent = formatScore(highScore);
+        gameOverScreen.classList.remove('hidden');
+    }
+
+    function updateTheme() {
+        const bgColor = isNight ? 0x1a1a1a : 0xf7f7f7;
+        scene.background.setHex(bgColor);
+        scene.fog.color.setHex(bgColor);
+        uiLayer.style.color = isNight ? '#f7f7f7' : '#535353';
+    }
+
+    // --- 碰撞檢測 ---
+    function checkCollisions() {
+        // 小恐龍碰撞箱 (稍微縮小一點，讓遊戲體驗更公平)
+        const dinoBox = {
+            minX: dino.position.x - 0.35,
+            maxX: dino.position.x + 0.45,
+            minY: dino.position.y,
+            maxY: dino.position.y + (isDucking ? 1.2 : 2.1)
+        };
+
+        for (let obs of obstacles) {
+            const data = obs.userData;
+            const obsBox = {
+                minX: obs.position.x - data.width * 0.4,
+                maxX: obs.position.x + data.width * 0.4,
+                minY: obs.position.y - (data.type === 'ptero' ? 0.25 : 0),
+                maxY: obs.position.y + (data.type === 'ptero' ? 0.25 : data.height * 0.85)
+            };
+
+            if (
+                dinoBox.maxX > obsBox.minX &&
+                dinoBox.minX < obsBox.maxX &&
+                dinoBox.maxY > obsBox.minY &&
+                dinoBox.minY < obsBox.maxY
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // --- 主動畫迴圈 ---
+    let lastTime = 0;
+    function animate(time = 0) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((time - lastTime) / 1000, 0.05);
+        lastTime = time;
+
+        // 更新相機位置 (支援滑鼠微調視角)
+        const radius = 17.5;
+        const baseAngle = -0.4;
+        const currentAngle = baseAngle + cameraOffsetAngle;
+        camera.position.x = Math.sin(currentAngle) * radius;
+        camera.position.z = Math.cos(currentAngle) * radius;
+        camera.position.y = 6.5 + cameraHeightOffset;
+        camera.lookAt(2, 1.8, 0);
+
+        if (isGameRunning) {
+            // 1. 更新分數與速度
+            const prevScoreMilestone = Math.floor(score / 100);
+            score += dt * (gameSpeed * 0.8);
+            const currentScoreMilestone = Math.floor(score / 100);
+
+            scoreEl.textContent = formatScore(score);
+
+            if (currentScoreMilestone > prevScoreMilestone && currentScoreMilestone > 0) {
+                playSFX('score');
+                // 隨分數增加略微加快 BGM 節奏
+                if (audioInitialized) {
+                    Tone.Transport.bpm.value = Math.min(185, 145 + currentScoreMilestone * 4);
+                }
+                // 每 300 分切換一次晝夜模式
+                if (currentScoreMilestone % 3 === 0) {
+                    isNight = !isNight;
+                    updateTheme();
+                }
+            }
+
+            gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + score * 0.015);
+
+            // 2. 小恐龍物理與跳躍
+            if (!isGrounded) {
+                dinoVelocityY += GRAVITY * dt;
+                dino.position.y += dinoVelocityY * dt;
+                if (dino.position.y <= 0) {
+                    dino.position.y = 0;
+                    dinoVelocityY = 0;
+                    isGrounded = true;
+                }
+            }
+
+            // 3. 小恐龍跑步與蹲下動畫
+            if (isDucking) {
+                bodyMesh.position.y = -0.35;
+                bodyMesh.rotation.z = -0.45;
+            } else {
+                bodyMesh.position.y = 0;
+                bodyMesh.rotation.z = 0;
+            }
+
+            if (isGrounded) {
+                runCycle += dt * gameSpeed * 1.1;
+                leftLeg.rotation.z = Math.sin(runCycle) * 0.6;
+                rightLeg.rotation.z = Math.sin(runCycle + Math.PI) * 0.6;
+            } else {
+                leftLeg.rotation.z = 0.25;
+                rightLeg.rotation.z = -0.25;
+            }
+
+            // 4. 滾動地面 (循環移動碎石創造高速前進感)
+            groundGroup.children.forEach((child, idx) => {
+                if (idx === 0) return; // 主地板不動
+                child.position.x -= gameSpeed * dt;
+                if (child.position.x < -30) {
+                    child.position.x += 110;
+                }
+            });
+
+            // 5. 生成障礙物
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+                if (score > 120 && Math.random() > 0.68) {
+                    spawnPtero();
+                } else {
+                    spawnCactus();
+                }
+                const minInterval = Math.max(0.75, 1.8 - (gameSpeed - BASE_SPEED) * 0.04);
+                spawnTimer = minInterval + Math.random() * 0.8;
+            }
+
+            // 6. 更新障礙物
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.position.x -= gameSpeed * dt;
+
+                // 翼手龍拍翅膀動畫
+                if (obs.userData.type === 'ptero') {
+                    obs.userData.flapPhase += dt * 15;
+                    const angle = Math.sin(obs.userData.flapPhase) * 0.5;
+                    obs.userData.leftWing.rotation.x = angle;
+                    obs.userData.rightWing.rotation.x = -angle;
+                }
+
+                // 移除超出畫面障礙物
+                if (obs.position.x < -20) {
+                    scene.remove(obs);
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // 7. 雲朵緩慢移動
+            cloudTimer -= dt;
+            if (cloudTimer <= 0) {
+                spawnCloud();
+                cloudTimer = 2.5 + Math.random() * 3;
+            }
+            for (let i = clouds.length - 1; i >= 0; i--) {
+                clouds[i].position.x -= (gameSpeed * 0.15) * dt;
+                if (clouds[i].position.x < -25) {
+                    scene.remove(clouds[i]);
+                    clouds.splice(i, 1);
+                }
+            }
+
+            // 8. 碰撞檢測
+            if (checkCollisions()) {
+                triggerGameOver();
+            }
+        } else if (!isGameOver) {
+            // 待機畫面：小恐龍微微呼吸上下晃動
+            const idleTime = time * 0.004;
+            headGroup.position.y = 1.9 + Math.sin(idleTime) * 0.04;
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // --- 事件監聽 ---
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundToggleBtn.textContent = soundEnabled ? '🔊 ON' : '🔇 OFF';
+        if (soundEnabled && isGameRunning) {
+            initAudio();
+        }
+    });
+
+    // 鍵盤操作
+    window.addEventListener('keydown', (e) => {
+        if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+            e.preventDefault();
+            if (!isGameRunning && !isGameOver) {
+                startGame();
+            } else if (isGameOver) {
+                startGame();
+            } else {
+                jump();
+            }
+        } else if (['ArrowDown', 'KeyS'].includes(e.code)) {
+            e.preventDefault();
+            setDuck(true);
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (['ArrowDown', 'KeyS'].includes(e.code)) {
+            setDuck(false);
+        }
+    });
+
+    // 手機觸控按鈕
+    const touchJump = document.getElementById('touch-jump');
+    const touchDuck = document.getElementById('touch-duck');
+
+    touchJump.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        jump();
+    });
+
+    touchDuck.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        setDuck(true);
+    });
+
+    touchDuck.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        setDuck(false);
+    });
+
+    // 啟動初始化
+    window.onload = function () {
+        initThree();
+        animate();
+    };
+</script>
+</body>
+</html>

@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動生日蛋糕 - 手勢點蠟燭與嘴型吹熄</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 MediaPipe Hands 與 Face Mesh 以及 Camera Utils -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at center, #2d1b36 0%, #140d1a 100%);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 蛋糕與蠟燭動畫樣式 */
+        .cake-glow {
+            box-shadow: 0 0 80px rgba(255, 165, 0, 0.25);
+            transition: box-shadow 0.5s ease;
+        }
+
+        .flame {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 18px;
+            height: 36px;
+            background: radial-gradient(ellipse at bottom, #ffffff 0%, #fff200 25%, #ff8c00 65%, transparent 100%);
+            border-radius: 50% 50% 20% 20% / 70% 70% 30% 30%;
+            box-shadow: 0 0 18px #ffaa00, 0 0 36px #ff5500, 0 0 60px rgba(255, 170, 0, 0.6);
+            transform-origin: center bottom;
+            animation: flicker 0.15s infinite alternate ease-in-out;
+            transition: opacity 0.3s ease, transform 0.2s ease;
+            pointer-events: none;
+        }
+
+        .flame.blowing {
+            animation: blow-flicker 0.08s infinite alternate ease-in-out;
+            transform: translateX(-50%) skewX(25deg) scaleY(0.8);
+        }
+
+        @keyframes flicker {
+            0% { transform: translateX(-50%) scale(1, 1) rotate(-1deg); }
+            100% { transform: translateX(-50%) scale(0.95, 1.08) rotate(2deg); }
+        }
+
+        @keyframes blow-flicker {
+            0% { transform: translateX(-50%) skewX(20deg) scale(0.9, 0.75); }
+            100% { transform: translateX(-50%) skewX(38deg) scale(1.1, 0.65); }
+        }
+
+        /* 煙霧粒子 */
+        .smoke-particle {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            background: rgba(220, 220, 230, 0.7);
+            border-radius: 50%;
+            filter: blur(4px);
+            pointer-events: none;
+            animation: rise-smoke 1.8s ease-out forwards;
+        }
+
+        @keyframes rise-smoke {
+            0% {
+                opacity: 0.8;
+                transform: translate(-50%, 0) scale(0.6);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--drift-x)), -100px) scale(2.8);
+            }
+        }
+
+        /* 鏡頭預覽鏡像 */
+        .mirror {
+            transform: scaleX(-1);
+        }
+
+        /* 手指追蹤游標 */
+        #finger-cursor {
+            position: fixed;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 50;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.15s ease;
+            box-shadow: 0 0 20px #ffaa00, 0 0 40px #ff4500;
+            background: radial-gradient(circle, #fff 10%, #ffdd00 40%, rgba(255, 85, 0, 0) 75%);
+        }
+
+        /* 彩帶動畫容器 */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 40;
+        }
+    </style>
+</head>
+<body class="text-white h-screen w-screen flex flex-col justify-between relative">
+
+    <!-- 隱藏的視訊元素 (用於 AI 辨識) -->
+    <video id="input_video" class="hidden" playsinline></video>
+
+    <!-- 慶祝彩帶畫布 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 手指虛擬火焰游標 -->
+    <div id="finger-cursor" class="opacity-0 flex items-center justify-center">
+        <div class="w-2 h-2 bg-white rounded-full"></div>
+    </div>
+
+    <!-- 頂部狀態列 -->
+    <header class="w-full p-4 flex flex-wrap items-center justify-between gap-3 z-20">
+        <div class="flex items-center gap-3">
+            <div class="bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-2xl flex items-center gap-2">
+                <span class="text-2xl">🎂</span>
+                <div>
+                    <h1 class="font-bold text-sm sm:text-base tracking-wide">互動生日蛋糕</h1>
+                    <p id="status-text" class="text-xs text-amber-200/90">點擊「開始互動」啟用鏡頭與音樂</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- 音樂開關 -->
+            <button id="bgm-btn" class="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+                <span id="bgm-icon">🎵</span>
+                <span id="bgm-label">音樂: 關</span>
+            </button>
+            <!-- 手動點燃/吹熄 (備用) -->
+            <button id="manual-toggle-btn" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-200 transition">
+                點燃所有蠟燭
+            </button>
+        </div>
+    </header>
+
+    <!-- 主舞台：生日蛋糕與蠟燭 -->
+    <main class="flex-1 flex flex-col items-center justify-center relative z-10 px-4">
+        <!-- 吹氣偵測提示條 -->
+        <div id="blow-indicator" class="mb-6 bg-sky-500/20 border border-sky-300/40 backdrop-blur-md px-5 py-2 rounded-full flex items-center gap-3 opacity-0 transition-opacity duration-300">
+            <span class="text-lg">💨</span>
+            <div class="flex flex-col">
+                <span class="text-xs text-sky-200 font-bold">吹氣能量</span>
+                <div class="w-32 h-2 bg-white/20 rounded-full overflow-hidden mt-0.5">
+                    <div id="blow-bar" class="h-full bg-gradient-to-r from-sky-300 to-cyan-400 w-0 transition-all duration-100"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 蛋糕容器 -->
+        <div id="cake-stage" class="relative flex flex-col items-center mt-8">
+            <!-- 動態光源背景 -->
+            <div id="ambient-light" class="absolute -top-24 w-72 h-72 rounded-full bg-amber-500/0 blur-3xl pointer-events-none transition-all duration-700"></div>
+
+            <!-- 蠟燭區域 (3 根蠟燭) -->
+            <div class="flex items-end justify-center gap-8 sm:gap-12 mb-[-8px] z-20 relative">
+                <!-- 蠟燭 1 -->
+                <div class="candle relative flex flex-col items-center cursor-pointer" data-id="0">
+                    <div class="flame opacity-0 scale-50" id="flame-0"></div>
+                    <div class="smoke-container" id="smoke-0"></div>
+                    <div class="w-1 h-3 bg-gray-800 rounded-t-sm"></div>
+                    <div class="w-5 h-20 rounded-t-sm shadow-inner border-r-2 border-black/10"
+                         style="background: repeating-linear-gradient(45deg, #ff7eb3, #ff7eb3 6px, #ffffff 6px, #ffffff 12px);">
+                    </div>
+                </div>
+                <!-- 蠟燭 2 (中間較高) -->
+                <div class="candle relative flex flex-col items-center cursor-pointer" data-id="1">
+                    <div class="flame opacity-0 scale-50" id="flame-1"></div>
+                    <div class="smoke-container" id="smoke-1"></div>
+                    <div class="w-1 h-3 bg-gray-800 rounded-t-sm"></div>
+                    <div class="w-5 h-24 rounded-t-sm shadow-inner border-r-2 border-black/10"
+                         style="background: repeating-linear-gradient(45deg, #7ee8fa, #7ee8fa 6px, #ffffff 6px, #ffffff 12px);">
+                    </div>
+                </div>
+                <!-- 蠟燭 3 -->
+                <div class="candle relative flex flex-col items-center cursor-pointer" data-id="2">
+                    <div class="flame opacity-0 scale-50" id="flame-2"></div>
+                    <div class="smoke-container" id="smoke-2"></div>
+                    <div class="w-1 h-3 bg-gray-800 rounded-t-sm"></div>
+                    <div class="w-5 h-20 rounded-t-sm shadow-inner border-r-2 border-black/10"
+                         style="background: repeating-linear-gradient(45deg, #ffd166, #ffd166 6px, #ffffff 6px, #ffffff 12px);">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 蛋糕上層 (奶油與草莓裝飾) -->
+            <div class="relative w-56 sm:w-64 h-16 bg-gradient-to-b from-[#fff5f7] to-[#f8d7da] rounded-t-3xl shadow-md z-10 flex items-start justify-around px-3 pt-1">
+                <!-- 融化奶油滴落效果 -->
+                <div class="absolute -bottom-3 left-4 w-6 h-7 bg-[#fff5f7] rounded-full"></div>
+                <div class="absolute -bottom-4 left-16 w-8 h-9 bg-[#fff5f7] rounded-full"></div>
+                <div class="absolute -bottom-2 left-32 w-5 h-6 bg-[#fff5f7] rounded-full"></div>
+                <div class="absolute -bottom-4 right-12 w-7 h-8 bg-[#fff5f7] rounded-full"></div>
+                <div class="absolute -bottom-3 right-3 w-5 h-6 bg-[#fff5f7] rounded-full"></div>
+                <!-- 裝飾糖珠與草莓 -->
+                <span class="text-xl -mt-3 drop-shadow">🍓</span>
+                <span class="text-sm mt-1">✨</span>
+                <span class="text-xl -mt-3 drop-shadow">🍓</span>
+                <span class="text-sm mt-1">✨</span>
+                <span class="text-xl -mt-3 drop-shadow">🍓</span>
+            </div>
+
+            <!-- 蛋糕中層海綿體 -->
+            <div class="w-56 sm:w-64 h-14 bg-gradient-to-r from-[#d4a373] via-[#faedcd] to-[#d4a373] shadow-inner border-y-2 border-[#f4acb7]"></div>
+
+            <!-- 蛋糕底層 -->
+            <div class="relative w-72 sm:w-80 h-20 bg-gradient-to-r from-[#c85a77] via-[#f28482] to-[#c85a77] rounded-t-2xl shadow-xl flex items-center justify-center overflow-hidden">
+                <!-- 奶油花邊 -->
+                <div class="absolute top-0 inset-x-0 h-4 bg-white/90 rounded-b-xl"></div>
+                <span class="text-white/95 font-black tracking-widest text-lg sm:text-xl mt-2 drop-shadow">Happy Birthday</span>
+            </div>
+
+            <!-- 蛋糕盤子 -->
+            <div class="w-80 sm:w-96 h-5 bg-gradient-to-b from-gray-100 to-gray-400 rounded-full shadow-2xl border-t border-white"></div>
+        </div>
+
+        <!-- 許願完成祝福彈窗 -->
+        <div id="wish-message" class="mt-6 text-center opacity-0 translate-y-2 transition-all duration-700 pointer-events-none">
+            <p class="text-xl sm:text-2xl font-bold text-amber-300 drop-shadow-lg">🎉 願望成真！生日快樂！ 🎉</p>
+            <p class="text-xs sm:text-sm text-white/80 mt-1">再次伸出食指即可重新點燃蠟燭</p>
+        </div>
+    </main>
+
+    <!-- 底部操作提示與攝影機小視窗 -->
+    <footer class="w-full p-4 flex items-end justify-between gap-4 z-20">
+        <!-- 操作說明卡片 -->
+        <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3 sm:p-4 max-w-md text-xs sm:text-sm space-y-1.5">
+            <div class="flex items-center gap-2">
+                <span class="bg-amber-500/30 text-amber-200 px-2 py-0.5 rounded-md font-bold">手勢</span>
+                <span>舉起食指靠近蠟燭頂端，即可<strong>點燃蠟燭</strong>。</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="bg-sky-500/30 text-sky-200 px-2 py-0.5 rounded-md font-bold">嘴型</span>
+                <span>對著鏡頭<strong>嘟嘴／吹氣（O型嘴）</strong>，即可<strong>吹熄蠟燭</strong>。</span>
+            </div>
+        </div>
+
+        <!-- 攝影機預覽小視窗 -->
+        <div class="relative w-32 h-24 sm:w-44 sm:h-32 rounded-2xl overflow-hidden border-2 border-white/25 bg-black/50 shadow-2xl flex items-center justify-center">
+            <canvas id="preview_canvas" class="w-full h-full object-cover mirror"></canvas>
+            <div id="cam-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-white/60 text-xs p-2 text-center">
+                <span>尚未開啟鏡頭</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 初始歡迎與啟動遮罩 -->
+    <div id="start-overlay" class="fixed inset-0 bg-[#140d1a]/90 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="text-6xl mb-4 animate-bounce">🎂</div>
+        <h2 class="text-2xl sm:text-4xl font-black mb-3 bg-gradient-to-r from-amber-200 via-pink-300 to-sky-300 bg-clip-text text-transparent">
+            魔法生日蛋糕互動體驗
+        </h2>
+        <p class="text-sm sm:text-base text-white/75 max-w-md mb-8 leading-relaxed">
+            透過 AI 視覺辨識，用你的<strong>食指點亮蠟燭</strong>，再對著鏡頭<strong>嘟嘴吹熄它</strong>！我們同時準備了溫馨的生日快樂歌配樂。
+        </p>
+        <button id="start-btn" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 hover:from-pink-400 hover:to-amber-400 text-white font-bold text-lg shadow-xl shadow-pink-500/25 transition transform hover:scale-105 active:scale-95">
+            ✨ 開始互動並播放音樂
+        </button>
+        <p class="text-xs text-white/40 mt-4">※ 所有影像辨識皆在你的瀏覽器本地完成，不會上傳任何畫面。</p>
+    </div>
+
+    <script>
+        // ===========================
+        // 全域狀態管理
+        // ===========================
+        const TOTAL_CANDLES = 3;
+        const candlesLit = [false, false, false];
+        let isBlowing = false;
+        let blowProgress = 0; // 0 ~ 100
+        let hasCelebrated = false;
+
+        // DOM 元素
+        const statusText = document.getElementById('status-text');
+        const fingerCursor = document.getElementById('finger-cursor');
+        const ambientLight = document.getElementById('ambient-light');
+        const blowIndicator = document.getElementById('blow-indicator');
+        const blowBar = document.getElementById('blow-bar');
+        const wishMessage = document.getElementById('wish-message');
+        const startOverlay = document.getElementById('start-overlay');
+        const startBtn = document.getElementById('start-btn');
+        const bgmBtn = document.getElementById('bgm-btn');
+        const bgmLabel = document.getElementById('bgm-label');
+        const manualToggleBtn = document.getElementById('manual-toggle-btn');
+        const videoElement = document.getElementById('input_video');
+        const previewCanvas = document.getElementById('preview_canvas');
+        const previewCtx = previewCanvas.getContext('2d');
+        const camPlaceholder = document.getElementById('cam-placeholder');
+
+        // ===========================
+        // 生日快樂歌 BGM (Web Audio API)
+        // ===========================
+        let audioCtx = null;
+        let isBgmPlaying = false;
+        let bgmTimer = null;
+
+        // 頻率對照表 (C4 ~ C5)
+        const NOTES = {
+            'G3': 196.00, 'A3': 220.00, 'B3': 246.94,
+            'C4': 261.63, 'D4': 293.66, 'E4': 329.63, 'F4': 349.23,
+            'G4': 392.00, 'A4': 440.00, 'Bb4': 466.16, 'B4': 493.88,
+            'C5': 523.25
+        };
+
+        // 生日快樂歌旋律 [音符, 拍數]
+        const MELODY = [
+            ['C4', 0.75], ['C4', 0.25], ['D4', 1], ['C4', 1], ['F4', 1], ['E4', 2],
+            ['C4', 0.75], ['C4', 0.25], ['D4', 1], ['C4', 1], ['G4', 1], ['F4', 2],
+            ['C4', 0.75], ['C4', 0.25], ['C5', 1], ['A4', 1], ['F4', 1], ['E4', 1], ['D4', 1.5],
+            ['Bb4', 0.75], ['Bb4', 0.25], ['A4', 1], ['F4', 1], ['G4', 1], ['F4', 2.5]
+        ];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, startTime, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle'; // 柔和的八音盒／長笛音色
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0, startTime);
+            gain.gain.linearRampToValueAtTime(0.18, startTime + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        }
+
+        function playHappyBirthdayLoop() {
+            if (!isBgmPlaying || !audioCtx) return;
+            const tempo = 0.52; // 每拍秒數
+            let currentTime = audioCtx.currentTime + 0.1;
+
+            MELODY.forEach(([note, beats]) => {
+                const dur = beats * tempo;
+                playTone(NOTES[note], currentTime, dur * 0.95);
+                currentTime += dur;
+            });
+
+            const totalMs = (currentTime - audioCtx.currentTime) * 1000 + 800;
+            bgmTimer = setTimeout(playHappyBirthdayLoop, totalMs);
+        }
+
+        function toggleBgm(forceState = null) {
+            initAudio();
+            const nextState = forceState !== null ? forceState : !isBgmPlaying;
+            if (nextState === isBgmPlaying) return;
+
+            isBgmPlaying = nextState;
+            if (isBgmPlaying) {
+                bgmLabel.textContent = '音樂: 開';
+                bgmBtn.classList.add('border-amber-400/50', 'text-amber-200');
+                playHappyBirthdayLoop();
+            } else {
+                bgmLabel.textContent = '音樂: 關';
+                bgmBtn.classList.remove('border-amber-400/50', 'text-amber-200');
+                clearTimeout(bgmTimer);
+            }
+        }
+
+        bgmBtn.addEventListener('click', () => toggleBgm());
+
+        // ===========================
+        // 蠟燭點燃 / 吹熄 / 煙霧邏輯
+        // ===========================
+        function updateAmbientLight() {
+            const litCount = candlesLit.filter(Boolean).length;
+            if (litCount === 0) {
+                ambientLight.style.backgroundColor = 'rgba(245, 158, 11, 0)';
+                manualToggleBtn.textContent = '點燃所有蠟燭';
+            } else {
+                const alpha = 0.18 + litCount * 0.1;
+                ambientLight.style.backgroundColor = `rgba(255, 165, 0, ${alpha})`;
+                manualToggleBtn.textContent = '吹熄所有蠟燭';
+            }
+        }
+
+        function lightCandle(index) {
+            if (candlesLit[index]) return;
+            candlesLit[index] = true;
+            const flame = document.getElementById(`flame-${index}`);
+            flame.classList.remove('opacity-0', 'scale-50', 'blowing');
+            flame.classList.add('opacity-100', 'scale-100');
+            wishMessage.classList.add('opacity-0', 'translate-y-2');
+            hasCelebrated = false;
+            updateAmbientLight();
+            statusText.textContent = `太棒了！已點燃 ${candlesLit.filter(Boolean).length}/${TOTAL_CANDLES} 根蠟燭，嘟嘴即可吹熄！`;
+        }
+
+        function spawnSmoke(index) {
+            const container = document.getElementById(`smoke-${index}`);
+            for (let i = 0; i < 6; i++) {
+                setTimeout(() => {
+                    const p = document.createElement('div');
+                    p.className = 'smoke-particle';
+                    const driftX = (Math.random() - 0.5) * 60;
+                    p.style.setProperty('--drift-x', `${driftX}px`);
+                    container.appendChild(p);
+                    setTimeout(() => p.remove(), 1800);
+                }, i * 110);
+            }
+        }
+
+        function extinguishAllCandles() {
+            const anyLit = candlesLit.some(Boolean);
+            if (!anyLit) return;
+
+            for (let i = 0; i < TOTAL_CANDLES; i++) {
+                if (candlesLit[i]) {
+                    candlesLit[i] = false;
+                    const flame = document.getElementById(`flame-${i}`);
+                    flame.classList.remove('opacity-100', 'scale-100', 'blowing');
+                    flame.classList.add('opacity-0', 'scale-50');
+                    spawnSmoke(i);
+                }
+            }
+            updateAmbientLight();
+            blowProgress = 0;
+            blowBar.style.width = '0%';
+            blowIndicator.classList.add('opacity-0');
+            statusText.textContent = '生日快樂！所有蠟燭都吹熄囉 🎉';
+
+            if (!hasCelebrated) {
+                hasCelebrated = true;
+                wishMessage.classList.remove('opacity-0', 'translate-y-2');
+                launchConfetti();
+            }
+        }
+
+        // 點擊蠟燭也能直接點燃（備用互動）
+        document.querySelectorAll('.candle').forEach(el => {
+            el.addEventListener('click', () => {
+                const id = Number(el.dataset.id);
+                if (!candlesLit[id]) {
+                    lightCandle(id);
+                }
+            });
+        });
+
+        manualToggleBtn.addEventListener('click', () => {
+            const anyLit = candlesLit.some(Boolean);
+            if (anyLit) {
+                extinguishAllCandles();
+            } else {
+                for (let i = 0; i < TOTAL_CANDLES; i++) lightCandle(i);
+            }
+        });
+
+        // ===========================
+        // 彩帶慶祝動畫 (Canvas)
+        // ===========================
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiPieces = [];
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti() {
+            const colors = ['#ff7eb3', '#ffd166', '#7ee8fa', '#a8ff78', '#ffffff'];
+            confettiPieces = Array.from({ length: 120 }, () => ({
+                x: Math.random() * confettiCanvas.width,
+                y: -20 - Math.random() * 200,
+                w: 8 + Math.random() * 6,
+                h: 6 + Math.random() * 6,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 3,
+                vy: 2 + Math.random() * 4,
+                rot: Math.random() * 360,
+                vRot: (Math.random() - 0.5) * 8
+            }));
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let active = false;
+            confettiPieces.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rot += p.vRot;
+                if (p.y < confettiCanvas.height + 20) active = true;
+
+                cCtx.save();
+                cCtx.translate(p.x, p.y);
+                cCtx.rotate((p.rot * Math.PI) / 180);
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                cCtx.restore();
+            });
+            if (active) requestAnimationFrame(animateConfetti);
+        }
+
+        // ===========================
+        // MediaPipe 手勢與嘴型偵測
+        // ===========================
+        function distance(p1, p2) {
+            return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        }
+
+        function handleHandResults(results) {
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const hand = results.multiHandLandmarks[0];
+                // 取得食指指尖 (index 8)
+                const indexTip = hand[8];
+                // 鏡像翻轉 X 座標
+                const screenX = (1 - indexTip.x) * window.innerWidth;
+                const screenY = indexTip.y * window.innerHeight;
+
+                fingerCursor.style.left = `${screenX}px`;
+                fingerCursor.style.top = `${screenY}px`;
+                fingerCursor.classList.remove('opacity-0');
+
+                // 檢查指尖是否靠近任何一根未點燃的蠟燭頂端
+                document.querySelectorAll('.candle').forEach(el => {
+                    const rect = el.getBoundingClientRect();
+                    const wickX = rect.left + rect.width / 2;
+                    const wickY = rect.top + 8;
+                    const dist = Math.hypot(screenX - wickX, screenY - wickY);
+                    if (dist < 58) {
+                        lightCandle(Number(el.dataset.id));
+                    }
+                });
+            } else {
+                fingerCursor.classList.add('opacity-0');
+            }
+        }
+
+        function handleFaceResults(results) {
+            const anyLit = candlesLit.some(Boolean);
+            if (!anyLit) {
+                blowIndicator.classList.add('opacity-0');
+                return;
+            }
+
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const lm = results.multiFaceLandmarks[0];
+                // 嘴唇內緣上下 (13, 14) 與左右嘴角 (61, 291)
+                const mouthOpen = distance(lm[13], lm[14]);
+                const mouthWidth = distance(lm[61], lm[291]);
+                // 嘟嘴／O型嘴比例：開口高度 / 嘴寬
+                const puckerRatio = mouthOpen / (mouthWidth + 0.0001);
+
+                // 當嘟嘴或張成O型嘴吹氣時
+                if (puckerRatio > 0.28 && mouthWidth < 0.14) {
+                    isBlowing = true;
+                    blowIndicator.classList.remove('opacity-0');
+                    blowProgress = Math.min(100, blowProgress + 8);
+                    blowBar.style.width = `${blowProgress}%`;
+
+                    // 讓火焰呈現被風吹歪的效果
+                    for (let i = 0; i < TOTAL_CANDLES; i++) {
+                        if (candlesLit[i]) {
+                            document.getElementById(`flame-${i}`).classList.add('blowing');
+                        }
+                    }
+
+                    if (blowProgress >= 100) {
+                        extinguishAllCandles();
+                    }
+                    return;
+                }
+            }
+
+            // 停止吹氣時緩慢歸零
+            isBlowing = false;
+            blowProgress = Math.max(0, blowProgress - 5);
+            blowBar.style.width = `${blowProgress}%`;
+            if (blowProgress === 0) blowIndicator.classList.add('opacity-0');
+            for (let i = 0; i < TOTAL_CANDLES; i++) {
+                document.getElementById(`flame-${i}`).classList.remove('blowing');
+            }
+        }
+
+        async function startCameraAndAI() {
+            statusText.textContent = '正在載入 AI 手勢與嘴型辨識模型...';
+
+            try {
+                const hands = new Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                });
+                hands.setOptions({
+                    maxNumHands: 1,
+                    modelComplexity: 1,
+                    minDetectionConfidence: 0.65,
+                    minTrackingConfidence: 0.6
+                });
+                hands.onResults(handleHandResults);
+
+                const faceMesh = new FaceMesh({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+                });
+                faceMesh.setOptions({
+                    maxNumFaces: 1,
+                    refineLandmarks: true,
+                    minDetectionConfidence: 0.6,
+                    minTrackingConfidence: 0.6
+                });
+                faceMesh.onResults(handleFaceResults);
+
+                const camera = new Camera(videoElement, {
+                    onFrame: async () => {
+                        // 繪製預覽畫面
+                        previewCanvas.width = videoElement.videoWidth;
+                        previewCanvas.height = videoElement.videoHeight;
+                        previewCtx.drawImage(videoElement, 0, 0, previewCanvas.width, previewCanvas.height);
+
+                        // 依序送入 AI 模型偵測
+                        await hands.send({ image: videoElement });
+                        await faceMesh.send({ image: videoElement });
+                    },
+                    width: 640,
+                    height: 480
+                });
+
+                await camera.start();
+                camPlaceholder.classList.add('hidden');
+                statusText.textContent = '就緒！伸出食指靠近蠟燭點火，嘟嘴吹熄它吧！';
+            } catch (err) {
+                console.error(err);
+                statusText.textContent = '無法啟用攝影機，您仍可直接點擊蠟燭或按鈕互動！';
+                camPlaceholder.innerHTML = '<span>未偵測到鏡頭<br>可點擊蠟燭互動</span>';
+            }
+        }
+
+        // 點擊開始按鈕
+        startBtn.addEventListener('click', () => {
+            startOverlay.classList.add('opacity-0', 'pointer-events-none');
+            startOverlay.style.transition = 'opacity 0.5s ease';
+            toggleBgm(true);
+            startCameraAndAI();
+        });
+    </script>
+</body>
+</html>
