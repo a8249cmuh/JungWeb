@@ -167,6 +167,15 @@ summary { cursor: pointer; color: var(--ink); }
   .card { grid-template-columns: auto 1fr; align-items: center; padding: 8px 10px; }
   .card kbd { display: none; }
 }
+.cards.shop { grid-template-columns: repeat(2, 1fr); }
+.cards.shop .card { grid-template-columns: auto 1fr; align-items: center; }
+.card[disabled] { opacity: .5; cursor: not-allowed; }
+.card[disabled]:hover { border-color: var(--line); }
+.price { color: var(--gold); font-weight: 700; font-size: .9rem; }
+.shophead { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); letter-spacing: .1em; }
+.wallet { color: var(--gold); font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.ghost[disabled] { opacity: .45; cursor: not-allowed; }
+@media (max-width: 620px) { .cards.shop { grid-template-columns: 1fr; } }
 .hint { text-align: center; color: var(--muted); font-size: .8rem; line-height: 1.5; min-width: 0; }
 .hint b { color: var(--ink); font-weight: 500; }
 @media (max-width: 520px) { .hint .kb { display: none; } }
@@ -359,16 +368,30 @@ const D = () => DIFFS[diffKey];
 const getBest = () => bests[diffKey] || 0;
 
 const RELICS = [
-  { id: 'shield', glyph: '盾', name: '護盾', max: 4, w: 3, color: '#5ef2c4', desc: () => '獲得 1 層護盾。撞到障礙或掉下去時抵銷一次，並有 1.4 秒無敵。最多 4 層。' },
-  { id: 'triple', glyph: '跳', name: '空中推進器', max: 2, w: 2, color: '#7fb2ff', desc: () => '空中可以多跳 1 次。' },
-  { id: 'magnet', glyph: '磁', name: '金幣磁鐵', max: 3, w: 2, color: '#ff9bd0', desc: () => '擴大吸附金幣的範圍。' },
-  { id: 'steady', glyph: '穩', name: '穩速器', max: 3, w: 2, color: '#b9a6ff', desc: () => '奔跑速度降低 7%，後段關卡更好控制。' },
-  { id: 'spring', glyph: '彈', name: '彈簧鞋', max: 3, w: 2, color: '#ffb86b', desc: () => '跳躍高度提升 7%。' },
-  { id: 'smash', glyph: '撞', name: '鐵護膝', max: 1, w: 2, color: '#ff6b4a', desc: () => '滑行時直接撞碎木箱、通風口、地刺和滾桶。' },
-  { id: 'purse', glyph: '財', name: '金幣加成', max: 3, w: 2, color: '#ffd23f', desc: () => '每枚金幣的得分 +6。' },
-  { id: 'dice', glyph: '骰', name: '命運骰子', max: 2, w: 1.5, color: '#e8e4ff', desc: () => '立刻獲得 2 次重擲機會，可以重抽補給箱的選項。' },
-  { id: 'repair', glyph: '修', name: '自修護盾', max: 1, w: 1.5, color: '#8fe3ff', desc: () => '每進入新關卡，護盾少於 2 層時補 1 層。' }
+  { id: 'shield', price: 45, glyph: '盾', name: '護盾', max: 4, w: 3, color: '#5ef2c4', desc: () => '獲得 1 層護盾。撞到障礙、撞上高台或掉下去時抵銷一次，之後短暫無敵。最多 4 層。' },
+  { id: 'triple', price: 100, glyph: '跳', name: '空中推進器', max: 2, w: 2, color: '#7fb2ff', desc: () => '空中可以多跳 1 次。' },
+  { id: 'magnet', price: 35, glyph: '磁', name: '金幣磁鐵', max: 3, w: 2, color: '#ff9bd0', desc: () => '擴大吸附金幣的範圍。' },
+  { id: 'steady', price: 55, glyph: '穩', name: '穩速器', max: 3, w: 2, color: '#b9a6ff', desc: () => '奔跑速度降低 7%，後段關卡更好控制。' },
+  { id: 'spring', price: 50, glyph: '彈', name: '彈簧鞋', max: 3, w: 2, color: '#ffb86b', desc: () => '跳躍高度提升 7%。' },
+  { id: 'smash', price: 75, glyph: '撞', name: '鐵護膝', max: 1, w: 2, color: '#ff6b4a', desc: () => '滑行時直接撞碎木箱、通風口、地刺和滾桶。' },
+  { id: 'purse', price: 45, glyph: '財', name: '金幣加成', max: 3, w: 2, color: '#ffd23f', desc: () => '每枚金幣的得分 +6。' },
+  { id: 'dice', price: 30, glyph: '骰', name: '命運骰子', max: 2, w: 1.5, color: '#e8e4ff', desc: () => '立刻獲得 2 次重擲機會，可以重抽補給箱的選項，或免費重新進貨商店。' },
+  { id: 'repair', price: 60, glyph: '修', name: '自修護盾', max: 1, w: 1.5, color: '#8fe3ff', desc: () => '每進入新關卡，護盾少於 2 層時補 1 層。' }
 ];
+
+const AFFIXES = [
+  { id: 'coyote', price: 25, glyph: '緩', name: '懸崖緩衝', max: 3, w: 2, color: '#9be7a0', desc: () => '離開平台後，多 0.06 秒仍然可以起跳。' },
+  { id: 'feather', price: 55, glyph: '羽', name: '輕盈鞋底', max: 3, w: 2, color: '#c9f0ff', desc: () => '重力降低 7%，跳得更高，落得更慢。' },
+  { id: 'grip', price: 60, glyph: '攀', name: '攀緣手套', max: 3, w: 2, color: '#ffcf9b', desc: () => '撞上高台側面時，落差在 40 像素內會自動翻上去，每級再 +40。' },
+  { id: 'longslide', price: 30, glyph: '滑', name: '長滑鞋', max: 2, w: 1.5, color: '#a8c8ff', desc: () => '滑行時間 +0.18 秒。' },
+  { id: 'member', price: 50, glyph: '卡', name: '會員卡', max: 3, w: 1.5, color: '#ffb3c6', desc: () => '商店價格 −12%。' },
+  { id: 'rack', price: 55, glyph: '架', name: '擴大貨架', max: 2, w: 1.5, color: '#d6b3ff', desc: () => '商店每次多進 1 件商品。' },
+  { id: 'interest', price: 40, glyph: '利', name: '儲蓄罐', max: 3, w: 1.5, color: '#ffe27a', desc: () => '每關通關時發利息：持有金幣的 10%，每級最多 20 枚。' },
+  { id: 'armor', price: 40, glyph: '甲', name: '厚殼', max: 2, w: 1.5, color: '#9fb4d9', desc: () => '護盾觸發後的無敵時間 +0.5 秒。' }
+];
+const ITEMS = [...RELICS, ...AFFIXES];
+const kindOf = it => AFFIXES.includes(it) ? '詞條' : '裝備';
+const hStage = () => Math.max(2, 4 + D().unlock);
 const BONUS = { id: 'bonus', glyph: '金', name: '金幣袋', max: 99, w: 1, color: '#ffd23f', desc: () => '立刻獲得 30 枚金幣。' };
 
 const TYPES = [
@@ -390,19 +413,29 @@ function derive() {
   G.slow = 1 - 0.07 * lv('steady');
   G.coinVal = 10 + 6 * lv('purse');
   G.smash = lv('smash') > 0;
+  G.coyote = 0.09 + 0.06 * lv('coyote');
+  G.grav = 2400 * (1 - 0.07 * lv('feather'));
+  G.mantle = 40 * lv('grip');
+  G.slideT = 0.6 + 0.18 * lv('longslide');
+  G.invT = 1.4 + 0.5 * lv('armor');
+  G.discount = 1 - 0.12 * lv('member');
+  G.slots = 4 + lv('rack');
 }
 function bannerFor(stage) {
   const news = TYPES.filter(k => k.u > 1 && eff(k) === stage).map(k => NAMES[k.t]);
-  return { t: 0, title: `第 ${stage} 關`, sub: news.length ? `新障礙：${news.join('、')}` : '' };
+  const subs = [];
+  if (news.length) subs.push(`新障礙：${news.join('、')}`);
+  if (stage === hStage()) subs.push('地形出現高低落差');
+  return { t: 0, title: `第 ${stage} 關`, sub: subs.join('　') };
 }
 function reset() {
   const d = D();
   G = {
-    cam: 0, speed: d.base, t: 0, coins: 0, shake: 0, flip: 0, deadAt: 0, inv: 0,
+    cam: 0, speed: d.base, t: 0, coins: 0, earned: 0, shake: 0, flip: 0, deadAt: 0, inv: 0,
     stage: 1, banner: null, nextChestM: Math.round(d.stageM * 0.5), chests: [],
     relics: {}, shield: d.shield, rerolls: 0, picked: [],
     p: { y: GY, vy: 0, onGround: true, jumps: 0, slide: 0, coyote: 0, buf: 0, queueSlide: false, wasGround: true },
-    plats: [{ x: -600, w: 1900 }], obs: [], coinsL: [], parts: [], genX: 1300
+    plats: [{ x: -600, w: 1900, y: GY }], obs: [], coinsL: [], parts: [], genX: 1300
   };
   derive();
   gen();
@@ -427,32 +460,63 @@ function makeObs(t, x) {
 }
 const ARC_TOP = { vent: 30, spikes: 18, barrel: 40, laser: 48 };
 
+function nextY(prevY, gap, stage) {
+  const tier = stage - hStage() + 1;
+  if (tier < 1) return GY;
+  const opts = tier === 1 ? [GY, GY - 50, GY + 40]
+    : tier <= 3 ? [GY, GY - 50, GY - 100, GY + 40]
+    : [GY, GY - 50, GY - 100, GY - 75, GY + 40, GY + 25];
+  let y = opts[Math.floor(Math.random() * opts.length)];
+  const lim = gap > 200 ? 45 : 90;
+  if (prevY - y > lim) y = prevY - lim;
+  return y;
+}
+
 function gen() {
   const d = D();
   while (G.genX < G.cam + W + 700) {
+    const prev = G.plats[G.plats.length - 1];
     const gapMax = Math.min(G.speed * 0.5, 360) * d.gap;
     const gap = Math.min(120 + Math.random() * Math.max(0, gapMax - 120), 430);
     const x = G.genX + gap, w = 620 + Math.random() * 700;
-    for (let i = 0; i < 3; i++) G.coinsL.push({ x: G.genX + gap * (0.25 + i * 0.25), y: GY - 120 - (i === 1 ? 24 : 0), got: false });
-    G.plats.push({ x, w });
     const stage = stageAt(x);
+    const y = nextY(prev.y, gap, stage);
+    for (let i = 0; i < 3; i++) G.coinsL.push({ x: G.genX + gap * (0.25 + i * 0.25), y: Math.min(prev.y, y) - 120 - (i === 1 ? 24 : 0), got: false });
+    G.plats.push({ x, w, y });
+    const mine = [];
     let ox = x + 300; const end = x + w - 300;
     while (ox < end) {
       let t = pickType(stage);
       if (t === 'barrel' && ox - x < 380) t = 'crate1';
-      const o = makeObs(t, ox); G.obs.push(o);
-      if (o.type === 'beam') { for (let i = 0; i < 4; i++) G.coinsL.push({ x: ox - 30 + i * 38, y: GY - 16, got: false }); }
+      const o = makeObs(t, ox); o.gy = y;
+      if (o.type === 'crate' || o.type === 'vent') o.top = y - o.h;
+      G.obs.push(o); mine.push(o);
+      if (o.type === 'beam') { for (let i = 0; i < 4; i++) G.coinsL.push({ x: ox - 30 + i * 38, y: y - 16, got: false }); }
       else if (o.type !== 'drone') {
         const top = o.type === 'crate' ? o.h : ARC_TOP[o.type];
-        for (let i = 0; i < 5; i++) { const k = i / 4; G.coinsL.push({ x: ox - 60 + k * (o.w + 120), y: GY - top - 30 - Math.sin(k * Math.PI) * 70, got: false }); }
+        for (let i = 0; i < 5; i++) { const k = i / 4; G.coinsL.push({ x: ox - 60 + k * (o.w + 120), y: y - top - 30 - Math.sin(k * Math.PI) * 70, got: false }); }
       }
       ox += (440 + G.speed * 0.45 + Math.random() * 260) * d.space;
+    }
+    // floating plank above a low obstacle (one-way, land from above)
+    if (stage >= hStage() && Math.random() < 0.55) {
+      const cands = mine.filter(o => ['crate', 'vent', 'spikes', 'barrel'].includes(o.type));
+      if (cands.length) {
+        const o = cands[Math.floor(Math.random() * cands.length)];
+        const px = o.x - 50, pw = Math.max(150, o.w + 100);
+        const clear = !mine.some(q => ['beam', 'laser', 'drone'].includes(q.type) && q.x < px + pw + 60 && q.x + q.w > px - 60);
+        if (clear) {
+          const top = y - 105;
+          G.obs.push({ type: 'plank', x: px, w: pw, h: 10, gy: y, top });
+          for (let i = 0; i < 3; i++) G.coinsL.push({ x: px + pw * (0.25 + i * 0.25), y: top - 26, got: false });
+        }
+      }
     }
     if (x / 40 >= G.nextChestM) {
       const cx = x + w / 2;
       G.obs = G.obs.filter(o => Math.abs(o.x + o.w / 2 - cx) > 280);
       G.coinsL = G.coinsL.filter(c => Math.abs(c.x - cx) > 200);
-      G.chests.push({ x: cx, y: GY - 105, got: false });
+      G.chests.push({ x: cx, y: y - 105, got: false });
       G.nextChestM += d.stageM;
     }
     G.genX = x + w;
@@ -467,15 +531,16 @@ function pressJump() {
 function pressSlide() {
   if (state !== 'play') return;
   const p = G.p;
-  if (p.onGround) { if (p.slide <= 0) { p.slide = 0.6; Music.sfx('slide'); } }
+  if (p.onGround) { if (p.slide <= 0) { p.slide = G.slideT; Music.sfx('slide'); } }
   else { p.vy = Math.max(p.vy, 950); p.queueSlide = true; }
 }
 addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  const num = /^(Digit|Numpad)[1-3]$/.test(e.code) ? +e.code.slice(-1) - 1 : -1;
-  if (state === 'pick') { if (num >= 0) pickRelic(num); else if (e.code === 'KeyR') reroll(); return; }
-  if (state === 'menu' && num >= 0) { setDiff(['easy', 'normal', 'hard'][num]); return; }
+  const num = /^(Digit|Numpad)[1-9]$/.test(e.code) ? +e.code.slice(-1) - 1 : -1;
+  if (state === 'pick') { if (num >= 0 && num < 3) pickRelic(num); else if (e.code === 'KeyR') reroll(); return; }
+  if (state === 'shop') { if (num >= 0) buyItem(num); else if (e.code === 'KeyR') refreshShop(); else if (e.code === 'Space' || e.code === 'Enter') leaveShop(); return; }
+  if (state === 'menu' && num >= 0 && num < 3) { setDiff(['easy', 'normal', 'hard'][num]); return; }
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (state === 'menu' || state === 'dead') { if (state === 'dead' && performance.now() - G.deadAt < 600) return; start(); }
     else if (state === 'pause') resume();
@@ -505,8 +570,8 @@ function show(html, wide) {
 }
 function hide() { overlay.hidden = true; }
 const meters = () => Math.floor(G.cam / 40);
-const score = () => Math.round((meters() + G.coins * G.coinVal) * D().mult);
-const relicList = () => RELICS.filter(r => lv(r.id) > 0).map(r => `${r.name}${lv(r.id) > 1 ? ' Lv' + lv(r.id) : ''}`);
+const score = () => Math.round((meters() + G.earned * G.coinVal) * D().mult);
+const relicList = () => ITEMS.filter(r => lv(r.id) > 0).map(r => `${r.name}${lv(r.id) > 1 ? ' Lv' + lv(r.id) : ''}`);
 
 function setDiff(k) {
   if (!DIFFS[k]) return;
@@ -529,8 +594,12 @@ function menu() {
     <div class="keys"><kbd>空白鍵 / ↑</kbd><span>跳躍，空中可二段跳</span><kbd>↓ / S</kbd><span>滑行，空中按下可快速落地</span><kbd>P / M</kbd><span>暫停 / 音樂開關</span></div>
     <details><summary>障礙與道具說明</summary><div class="dex">
       <div><span>障礙：木箱與通風口可以跳上去；招牌要滑過去；地刺不能踩；滾桶會朝你滾來；雷射閘門定時開關；無人機會上下巡邏。每過一關多一種新障礙。</span></div>
-      <div><span>每一關會出現一個補給箱，懸在空中，要跳起來才拿得到。拿到後三選一，道具效果持續到這局結束。</span></div>
+      <div><span>每一關會出現一個補給箱，懸在空中，要跳起來才拿得到。拿到後三選一。</span></div>
+      <div><span>每關通關後進商店，用金幣購買裝備和詞條，效果持續到這局結束。第 4 關起（簡單第 5 關、困難第 3 關）地形會有高低落差，還會出現可以踩的浮空踏板。</span></div>
+      <div><b>補給箱裝備</b></div>
       ${RELICS.map(r => `<div><span class="glyph sm" style="--c:${r.color}">${r.glyph}</span><span><b>${r.name}</b> ${r.desc()}</span></div>`).join('')}
+      <div><b>商店詞條</b></div>
+      ${AFFIXES.map(r => `<div><span class="glyph sm" style="--c:${r.color}">${r.glyph}</span><span><b>${r.name}</b> ${r.desc()}</span></div>`).join('')}
     </div></details>
     <p class="best" id="bestLine">${D().name}最高分：${getBest()}</p>
     <button class="go" id="goBtn" type="button">開始奔跑</button>`);
@@ -577,7 +646,7 @@ function die() {
     if (state !== 'dead') return;
     show(`
       <h2>${isBest ? '新紀錄！' : '摔下去了'}</h2>
-      <div class="stats"><div><b>${meters()}</b><small>公尺</small></div><div><b>${G.coins}</b><small>金幣</small></div><div><b>${sc}</b><small>總分</small></div></div>
+      <div class="stats"><div><b>${meters()}</b><small>公尺</small></div><div><b>${G.earned}</b><small>金幣</small></div><div><b>${sc}</b><small>總分</small></div></div>
       <p>${D().name} · 抵達第 ${G.stage} 關${items.length ? ' · 道具：' + items.join('、') : ''}</p>
       <p class="best">${D().name}最高分：${getBest()}</p>
       <div class="actions"><button class="go" id="goBtn" type="button">再跑一次</button><button class="ghost" id="menuBtn" type="button">更換難度</button></div>`);
@@ -622,19 +691,88 @@ function reroll() {
   if (state !== 'pick' || G.rerolls <= 0) return;
   G.rerolls--; rollOffer(); renderPick();
 }
+function grant(r) {
+  G.lastCol = r.color;
+  if (r.id === 'bonus') { G.coins += 30; G.earned += 30; return; }
+  G.relics[r.id] = lv(r.id) + 1;
+  if (r.id === 'shield') G.shield = Math.min(4, G.shield + 1);
+  if (r.id === 'dice') G.rerolls += 2;
+}
+function gainFx() {
+  G.flashT = 0.8; G.flashCol = G.lastCol; G.lastCol = null;
+  burst(PX, G.p.y - 34, 16, hexRgba(G.flashCol));
+}
 function pickRelic(i) {
   const r = offer[i];
   if (state !== 'pick' || !r) return;
-  if (r.id === 'bonus') G.coins += 30;
-  else {
-    G.relics[r.id] = lv(r.id) + 1;
-    if (r.id === 'shield') G.shield = Math.min(4, G.shield + 1);
-    if (r.id === 'dice') G.rerolls += 2;
-  }
+  grant(r);
   derive();
   Music.sfx('pick'); Music.setLevel(1);
   state = 'play'; hide();
+  gainFx();
   G.inv = Math.max(G.inv, 1.2);
+  last = performance.now();
+}
+
+
+/* shop after each cleared stage: spend coins on gear and affixes */
+let shop = null;
+const priceOf = it => Math.max(5, Math.round(it.price * (1 + 0.5 * lv(it.id)) * (1 + 0.08 * (G.stage - 2)) * G.discount));
+const refreshCost = () => G.rerolls > 0 ? 0 : 15 + 10 * shop.refreshes;
+function rollShop() {
+  const bag = ITEMS.filter(r => lv(r.id) < r.max && !(r.id === 'shield' && G.shield >= 4));
+  const slots = [];
+  while (slots.length < G.slots && bag.length) {
+    let x = Math.random() * bag.reduce((a, r) => a + r.w, 0), k = 0;
+    for (; k < bag.length; k++) { x -= bag[k].w; if (x < 0) break; }
+    slots.push({ it: bag.splice(Math.min(k, bag.length - 1), 1)[0], sold: false });
+  }
+  shop.slots = slots;
+}
+function renderShop() {
+  const cards = shop.slots.map((sl, i) => {
+    const it = sl.it, l = lv(it.id), cost = priceOf(it), can = !sl.sold && G.coins >= cost;
+    return `<button class="card" data-i="${i}" type="button" ${can ? '' : 'disabled'}><span class="glyph" style="--c:${it.color}">${it.glyph}</span><span class="ct"><b>${it.name}</b><em>${kindOf(it)} · ${l ? `Lv ${l} → ${l + 1}` : '新'}</em><small>${it.desc()}</small><span class="price">${sl.sold ? '已購買' : cost + ' 金幣'}</span></span><kbd>${i + 1}</kbd></button>`;
+  }).join('');
+  const have = relicList(), rc = refreshCost();
+  show(`<h2>第 ${G.stage - 1} 關完成</h2>
+    <div class="shophead"><span>商店</span><span class="wallet">持有金幣 ${G.coins}</span></div>
+    <div class="cards shop">${cards || '<p>沒有可以購買的商品了。</p>'}</div>
+    <span class="owned">${have.length ? '已有：' + have.join('、') : '目前沒有道具'}${G.shield ? ' · 護盾 ' + G.shield : ''}</span>
+    <div class="actions"><button class="ghost" id="refreshBtn" type="button" ${rc === 0 || G.coins >= rc ? '' : 'disabled'}>重新進貨（${rc === 0 ? '免費，用 1 次重擲' : rc + ' 金幣'}，按 R）</button><button class="go" id="goBtn" type="button">出發，第 ${G.stage} 關</button></div>`, true);
+  panel.querySelectorAll('.card').forEach(b => b.onclick = () => buyItem(+b.dataset.i));
+  document.getElementById('refreshBtn').onclick = refreshShop;
+  document.getElementById('goBtn').onclick = leaveShop;
+}
+function openShop() {
+  state = 'shop';
+  shop = { slots: [], refreshes: 0 };
+  Music.setLevel(0.4); Music.sfx('chest');
+  rollShop(); renderShop();
+}
+function buyItem(i) {
+  const sl = shop && shop.slots[i];
+  if (state !== 'shop' || !sl || sl.sold) return;
+  const cost = priceOf(sl.it);
+  if (G.coins < cost) return;
+  G.coins -= cost; sl.sold = true;
+  grant(sl.it); derive();
+  Music.sfx('pick');
+  renderShop();
+}
+function refreshShop() {
+  if (state !== 'shop') return;
+  const rc = refreshCost();
+  if (rc === 0) G.rerolls--; else if (G.coins >= rc) { G.coins -= rc; shop.refreshes++; } else return;
+  rollShop(); renderShop();
+}
+function leaveShop() {
+  if (state !== 'shop') return;
+  state = 'play'; hide();
+  if (G.lastCol) gainFx();
+  G.banner = bannerFor(G.stage);
+  G.inv = Math.max(G.inv, 1.2);
+  Music.setLevel(1);
   last = performance.now();
 }
 
@@ -655,13 +793,15 @@ function dust(x, y, n, spread) {
   for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rnd(-1, 0.2) * spread, vy: rnd(-90, -10), life: rnd(0.25, 0.5), t: 0, r: rnd(2, 4.5), c: 'rgba(243,239,255,' });
 }
 function hitRect(o) {
+  const g = o.gy;
   switch (o.type) {
-    case 'crate': case 'vent': return [o.x, GY - o.h, o.w, o.h];
-    case 'spikes': return [o.x + 4, GY - 16, o.w - 8, 16];
-    case 'beam': return [o.x, GY - 170, o.w, 134];
-    case 'barrel': return [o.x + 4, GY - 38, 32, 38];
+    case 'crate': case 'vent': return [o.x, g - o.h, o.w, o.h];
+    case 'spikes': return [o.x + 4, g - 16, o.w - 8, 16];
+    case 'beam': return [o.x, g - 170, o.w, 134];
+    case 'barrel': return [o.x + 4, g - 38, 32, 38];
     case 'drone': return [o.x + 4, o.y - 9, o.w - 8, 18];
-    default: return laserPhase(o) >= 1.4 ? [o.x + 6, GY - 48, o.w - 12, 8] : null;
+    case 'laser': return laserPhase(o) >= 1.4 ? [o.x + 6, g - 48, o.w - 12, 8] : null;
+    default: return null;
   }
 }
 const laserPhase = o => (G.t + o.ph) % 2.4;
@@ -670,13 +810,24 @@ function burst(x, y, n, c) {
   for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rnd(-160, 160), vy: rnd(-220, -20), life: rnd(0.3, 0.7), t: 0, r: rnd(2, 5), c });
 }
 function rescue(wx) {
-  G.shield--; G.inv = 1.6; G.shake = 8;
+  G.shield--; G.inv = G.invT + 0.2; G.shake = 8;
   const pl = G.plats.find(q => q.x + q.w > wx + 160);
   const tx = pl ? Math.max(pl.x + 90, wx) : wx;
   G.cam = tx - PX;
   G.obs = G.obs.filter(o => o.x + o.w < tx - 140 || o.x > tx + 320);
-  const p = G.p; p.y = GY - 140; p.vy = 0; p.onGround = false; p.jumps = 1; p.slide = 0;
+  const p = G.p; p.y = (pl ? pl.y : GY) - 140; p.vy = 0; p.onGround = false; p.jumps = 1; p.slide = 0;
   Music.sfx('shield');
+}
+function mantleTo(pl) {
+  const p = G.p;
+  p.y = pl.y; p.vy = 0; p.onGround = true; p.jumps = 0; p.coyote = G.coyote; p.slide = 0;
+  dust(PX, p.y, 8, 90); G.shake = Math.max(G.shake, 3); Music.sfx('land');
+}
+function stageClear() {
+  const iv = lv('interest');
+  if (iv) G.coins += Math.min(20 * iv, Math.floor(G.coins * 0.1 * iv));
+  if (lv('repair') && G.shield < 2) G.shield++;
+  openShop();
 }
 function update(dt) {
   const p = G.p, d = D();
@@ -687,10 +838,7 @@ function update(dt) {
   G.cam += G.speed * dt;
   Music.setIntensity((G.speed / G.slow - d.base) / (d.max - d.base));
   const st = stageAt(G.cam);
-  if (st > G.stage) {
-    G.stage = st; G.banner = bannerFor(st);
-    if (lv('repair') && G.shield < 2) { G.shield++; Music.sfx('shield'); }
-  }
+  if (st > G.stage) { G.stage = st; stageClear(); return; }
   const wx = G.cam + PX;
 
   p.coyote -= dt; p.buf -= dt; if (p.slide > 0) p.slide -= dt;
@@ -703,7 +851,7 @@ function update(dt) {
 
   // moving hazards
   for (const o of G.obs) {
-    if (o.type === 'drone') o.y = GY - 90 + Math.sin(G.t * 2.4 + o.ph) * 58;
+    if (o.type === 'drone') o.y = o.gy - 90 + Math.sin(G.t * 2.4 + o.ph) * 58;
     else if (o.type === 'barrel') {
       if (!o.roll && o.x - G.cam < W + 30) o.roll = true;
       if (o.roll) { o.x -= 160 * dt; o.rot -= 160 * dt / 20; }
@@ -711,30 +859,41 @@ function update(dt) {
   }
 
   const prev = p.y;
-  p.vy = Math.min(1400, p.vy + 2400 * dt);
+  p.vy = Math.min(1400, p.vy + G.grav * dt);
   p.y += p.vy * dt;
 
   let land = null;
+  const cand = y => { land = land === null ? y : Math.min(land, y); };
   if (p.vy >= 0) {
-    for (const pl of G.plats) if (wx + 8 > pl.x && wx - 8 < pl.x + pl.w && prev <= GY + 10 && p.y >= GY) land = GY;
+    for (const pl of G.plats) if (wx + 8 > pl.x && wx - 8 < pl.x + pl.w && prev <= pl.y + 10 && p.y >= pl.y) cand(pl.y);
     for (const o of G.obs) {
-      if (o.type !== 'crate' && o.type !== 'vent') continue;
-      const top = GY - o.h;
-      if (wx + 12 > o.x && wx - 12 < o.x + o.w && prev <= top + 10 && p.y >= top) land = land === null ? top : Math.min(land, top);
+      if (o.top === undefined) continue;
+      if (wx + 12 > o.x && wx - 12 < o.x + o.w && prev <= o.top + 10 && p.y >= o.top) cand(o.top);
     }
   }
   p.wasGround = p.onGround;
   if (land !== null) {
-    p.y = land; p.vy = 0; p.onGround = true; p.coyote = 0.09;
+    p.y = land; p.vy = 0; p.onGround = true; p.coyote = G.coyote;
     if (!p.wasGround) {
       p.jumps = 0; G.flip = 0;
       dust(PX, p.y, 6, 90); Music.sfx('land');
-      if (p.queueSlide) { p.slide = 0.55; Music.sfx('slide'); }
+      if (p.queueSlide) { p.slide = G.slideT - 0.05; Music.sfx('slide'); }
     }
     p.queueSlide = false;
-  } else if (p.onGround) { p.onGround = false; p.coyote = 0.09; }
+  } else if (p.onGround) { p.onGround = false; p.coyote = G.coyote; }
 
-  // collisions
+  // running into the side of a higher platform
+  for (const pl of G.plats) {
+    if (wx + 10 > pl.x && wx < pl.x + Math.min(pl.w, 40) && p.y > pl.y + 10) {
+      if (G.mantle && p.y - pl.y <= G.mantle) { mantleTo(pl); }
+      else if (G.inv > 0) { mantleTo(pl); }
+      else if (G.shield > 0) { G.shield--; G.inv = G.invT; G.shake = 9; Music.sfx('shield'); burst(PX, p.y - 30, 14, 'rgba(94,242,196,'); mantleTo(pl); }
+      else { die(); return; }
+      break;
+    }
+  }
+
+  // obstacle collisions
   const sl = p.slide > 0, bh = sl ? 28 : 62, bw = sl ? 44 : 24;
   const bl = wx - bw / 2, br = wx + bw / 2, bt = p.y - bh, bb = p.y - 3;
   if (G.inv <= 0) {
@@ -742,10 +901,10 @@ function update(dt) {
       const o = G.obs[i], r = hitRect(o);
       if (!r || !(br > r[0] && bl < r[0] + r[2] && bb > r[1] && bt < r[1] + r[3])) continue;
       if (G.smash && sl && smashable(o)) {
-        G.obs.splice(i, 1); G.shake = 5; Music.sfx('smash'); burst(o.x + o.w / 2, GY - 20, 10, 'rgba(200,121,58,'); break;
+        G.obs.splice(i, 1); G.shake = 5; Music.sfx('smash'); burst(o.x + o.w / 2, o.gy - 20, 10, 'rgba(200,121,58,'); break;
       }
       if (G.shield > 0) {
-        G.shield--; G.inv = 1.4; G.shake = 9; Music.sfx('shield'); burst(PX, p.y - 30, 14, 'rgba(94,242,196,');
+        G.shield--; G.inv = G.invT; G.shake = 9; Music.sfx('shield'); burst(PX, p.y - 30, 14, 'rgba(94,242,196,');
         if (o.type !== 'laser') G.obs.splice(i, 1);
         break;
       }
@@ -762,7 +921,7 @@ function update(dt) {
       const dx = wx - c.x, dy = cy - c.y, dd = Math.hypot(dx, dy);
       if (dd < G.magnet && dd > 1) { const sp = (700 + G.speed) * dt; c.x += dx / dd * sp; c.y += dy / dd * sp; }
     }
-    if (Math.abs(c.x - wx) < 26 && Math.abs(c.y - cy) < 34) { c.got = true; G.coins++; Music.sfx('coin'); }
+    if (Math.abs(c.x - wx) < 26 && Math.abs(c.y - cy) < 34) { c.got = true; G.coins++; G.earned++; Music.sfx('coin'); }
   }
   for (const ch of G.chests) {
     if (!ch.got && Math.abs(ch.x - wx) < 36 && Math.abs(ch.y - cy) < 50) { ch.got = true; openPick(); return; }
@@ -852,15 +1011,14 @@ function drawBackground() {
 }
 function drawPlatforms() {
   for (const pl of G.plats) {
-    const x = pl.x - G.cam;
+    const x = pl.x - G.cam, y = pl.y;
     if (x > W + 20 || x + pl.w < -20) continue;
-    ctx.fillStyle = col.near; ctx.fillRect(x, GY, pl.w, H - GY);
-    ctx.fillStyle = col.lip; ctx.fillRect(x, GY, pl.w, 8);
-    ctx.fillStyle = col.accent; ctx.globalAlpha = 0.5; ctx.fillRect(x, GY, pl.w, 2); ctx.globalAlpha = 1;
-    // windows of the building below
+    ctx.fillStyle = col.near; ctx.fillRect(x, y, pl.w, H - y);
+    ctx.fillStyle = col.lip; ctx.fillRect(x, y, pl.w, 8); ctx.fillRect(x, y, 3, H - y);
+    ctx.fillStyle = col.accent; ctx.globalAlpha = 0.5; ctx.fillRect(x, y, pl.w, 2); ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(255,217,138,.4)';
     const sd = Math.floor(pl.x);
-    for (let yy = GY + 24; yy < H - 10; yy += 22) for (let xx = x + 14; xx < x + pl.w - 14; xx += 26) {
+    for (let yy = y + 24; yy < H - 10; yy += 22) for (let xx = x + 14; xx < x + pl.w - 14; xx += 26) {
       if (xx < -10 || xx > W) continue;
       if (hash(Math.floor((xx - x) / 26) + yy, sd) > 0.72) ctx.fillRect(xx, yy, 10, 10);
     }
@@ -868,29 +1026,36 @@ function drawPlatforms() {
     ctx.fillStyle = '#0a0721';
     for (let k = 0; k < 3; k++) {
       const dx = x + 80 + hash(sd + k, 2) * (pl.w - 160);
-      if (hash(sd + k, 3) > 0.5) { ctx.fillRect(dx, GY - 3, 3, -1); ctx.fillRect(dx, GY - 70, 3, 70); ctx.fillRect(dx - 10, GY - 55, 23, 2); }
+      if (hash(sd + k, 3) > 0.5) { ctx.fillRect(dx, y - 70, 3, 70); ctx.fillRect(dx - 10, y - 55, 23, 2); }
     }
   }
 }
 function drawObstacles() {
   for (const o of G.obs) {
-    const x = o.x - G.cam;
+    const x = o.x - G.cam, g = o.gy;
     if (x > W + 60 || x + o.w < -60) continue;
     if (o.type === 'crate') {
       for (let k = 0; k < o.h / 46; k++) {
-        const y = GY - 46 * (k + 1);
+        const y = g - 46 * (k + 1);
         ctx.fillStyle = col.crate; ctx.fillRect(x, y, o.w, 46);
         ctx.strokeStyle = col.crateDk; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, o.w - 3, 43);
         ctx.beginPath(); ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + o.w - 4, y + 42); ctx.moveTo(x + o.w - 4, y + 4); ctx.lineTo(x + 4, y + 42); ctx.stroke();
       }
+    } else if (o.type === 'plank') {
+      const y = o.top;
+      ctx.fillStyle = col.lip; ctx.fillRect(x, y, o.w, 10);
+      ctx.fillStyle = col.mint; ctx.globalAlpha = 0.75; ctx.fillRect(x, y, o.w, 2); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(94,242,196,.12)'; ctx.fillRect(x + 4, y + 10, o.w - 8, 14);
+      ctx.strokeStyle = col.lip; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + 12, y + 10); ctx.lineTo(x + 12, y + 24); ctx.moveTo(x + o.w - 12, y + 10); ctx.lineTo(x + o.w - 12, y + 24); ctx.stroke();
     } else if (o.type === 'vent') {
-      ctx.fillStyle = col.vent; ctx.fillRect(x, GY - 30, o.w, 30);
-      ctx.fillStyle = '#4c5b86'; ctx.fillRect(x, GY - 30, o.w, 5);
-      ctx.beginPath(); ctx.arc(x + o.w / 2, GY - 15, 10, 0, 7); ctx.fill();
+      ctx.fillStyle = col.vent; ctx.fillRect(x, g - 30, o.w, 30);
+      ctx.fillStyle = '#4c5b86'; ctx.fillRect(x, g - 30, o.w, 5);
+      ctx.beginPath(); ctx.arc(x + o.w / 2, g - 15, 10, 0, 7); ctx.fill();
       ctx.strokeStyle = '#2b3558'; ctx.lineWidth = 2;
-      const a = G.t * 8; ctx.beginPath(); ctx.moveTo(x + o.w / 2 + Math.cos(a) * 9, GY - 15 + Math.sin(a) * 9); ctx.lineTo(x + o.w / 2 - Math.cos(a) * 9, GY - 15 - Math.sin(a) * 9); ctx.stroke();
+      const a = G.t * 8; ctx.beginPath(); ctx.moveTo(x + o.w / 2 + Math.cos(a) * 9, g - 15 + Math.sin(a) * 9); ctx.lineTo(x + o.w / 2 - Math.cos(a) * 9, g - 15 - Math.sin(a) * 9); ctx.stroke();
     } else if (o.type === 'beam') {
-      const top = GY - 170;
+      const top = g - 170;
       ctx.strokeStyle = '#6d63b0'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(x + 14, 0); ctx.lineTo(x + 14, top); ctx.moveTo(x + o.w - 14, 0); ctx.lineTo(x + o.w - 14, top); ctx.stroke();
       ctx.fillStyle = col.accent; ctx.fillRect(x, top, o.w, 134);
@@ -900,15 +1065,15 @@ function drawObstacles() {
       ctx.restore();
       ctx.strokeStyle = '#ffd9cf'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, top + 1, o.w - 2, 132);
     } else if (o.type === 'spikes') {
-      ctx.fillStyle = '#6f68a8'; ctx.fillRect(x, GY - 4, o.w, 4);
+      ctx.fillStyle = '#6f68a8'; ctx.fillRect(x, g - 4, o.w, 4);
       for (let i = 0; i < o.w / 16; i++) {
         ctx.fillStyle = '#e4e1ff';
-        ctx.beginPath(); ctx.moveTo(x + i * 16 + 1, GY - 4); ctx.lineTo(x + i * 16 + 8, GY - 19); ctx.lineTo(x + i * 16 + 15, GY - 4); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + i * 16 + 1, g - 4); ctx.lineTo(x + i * 16 + 8, g - 19); ctx.lineTo(x + i * 16 + 15, g - 4); ctx.fill();
         ctx.fillStyle = col.accent;
-        ctx.beginPath(); ctx.moveTo(x + i * 16 + 5, GY - 13); ctx.lineTo(x + i * 16 + 8, GY - 19); ctx.lineTo(x + i * 16 + 11, GY - 13); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + i * 16 + 5, g - 13); ctx.lineTo(x + i * 16 + 8, g - 19); ctx.lineTo(x + i * 16 + 11, g - 13); ctx.fill();
       }
     } else if (o.type === 'barrel') {
-      ctx.save(); ctx.translate(x + 20, GY - 20); ctx.rotate(o.rot);
+      ctx.save(); ctx.translate(x + 20, g - 20); ctx.rotate(o.rot);
       ctx.fillStyle = '#8a4b2a'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7); ctx.fill();
       ctx.strokeStyle = '#4a2610'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.stroke();
@@ -918,15 +1083,15 @@ function drawObstacles() {
     } else if (o.type === 'laser') {
       const ph = laserPhase(o), on = ph >= 1.4, warn = ph >= 1.0 && !on;
       ctx.fillStyle = '#2b2358';
-      ctx.fillRect(x + 1, GY - 56, 8, 56); ctx.fillRect(x + o.w - 9, GY - 56, 8, 56);
+      ctx.fillRect(x + 1, g - 56, 8, 56); ctx.fillRect(x + o.w - 9, g - 56, 8, 56);
       ctx.fillStyle = on ? col.accent : (warn ? '#ffb199' : '#6d63b0');
-      ctx.beginPath(); ctx.arc(x + 5, GY - 44, 6, 0, 7); ctx.arc(x + o.w - 5, GY - 44, 6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 5, g - 44, 6, 0, 7); ctx.arc(x + o.w - 5, g - 44, 6, 0, 7); ctx.fill();
       if (on) {
-        ctx.fillStyle = 'rgba(255,107,74,.28)'; ctx.fillRect(x + 8, GY - 54, o.w - 16, 20);
-        ctx.fillStyle = col.accent; ctx.fillRect(x + 8, GY - 48, o.w - 16, 8);
-        ctx.fillStyle = '#fff3ee'; ctx.fillRect(x + 8, GY - 45, o.w - 16, 2);
+        ctx.fillStyle = 'rgba(255,107,74,.28)'; ctx.fillRect(x + 8, g - 54, o.w - 16, 20);
+        ctx.fillStyle = col.accent; ctx.fillRect(x + 8, g - 48, o.w - 16, 8);
+        ctx.fillStyle = '#fff3ee'; ctx.fillRect(x + 8, g - 45, o.w - 16, 2);
       } else if (warn && Math.sin(G.t * 50) > 0) {
-        ctx.fillStyle = 'rgba(255,107,74,.55)'; ctx.fillRect(x + 8, GY - 45, o.w - 16, 2);
+        ctx.fillStyle = 'rgba(255,107,74,.55)'; ctx.fillRect(x + 8, g - 45, o.w - 16, 2);
       }
     } else if (o.type === 'drone') {
       const y = o.y;
@@ -974,40 +1139,108 @@ function limb(ax, ay, l1, l2, a1, a2) {
   const kx = ax + Math.sin(a1) * l1, ky = ay + Math.cos(a1) * l1;
   const fx = kx + Math.sin(a2) * l2, fy = ky + Math.cos(a2) * l2;
   ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+  return { k: [kx, ky], f: [fx, fy] };
 }
+const hexRgba = h => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},`;
 function drawPlayer() {
   const p = G.p, sl = p.slide > 0 && p.onGround, air = !p.onGround;
+  const L = id => lv(id);
   ctx.save();
   ctx.translate(PX, p.y);
   if (G.inv > 0 && Math.floor(G.t * 16) % 2) ctx.globalAlpha = 0.35;
   if (G.shield > 0) { ctx.strokeStyle = 'rgba(94,242,196,.6)'; ctx.fillStyle = 'rgba(94,242,196,.08)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -34, 46, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (G.flashT > 0) {
+    const k = G.flashT / 0.8, a0 = ctx.globalAlpha;
+    ctx.globalAlpha = k; ctx.strokeStyle = G.flashCol || col.gold; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, -34, 24 + (1 - k) * 56, 0, 7); ctx.stroke();
+    ctx.globalAlpha = a0;
+  }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const ph = G.t * 15;
-  let head, neck;
   if (G.flip > 0) { ctx.translate(0, -30); ctx.rotate((G.flip / 0.5) * Math.PI * 2); ctx.translate(0, 30); }
+  let head, neck, hip;
+  if (sl) { head = [-27, -27]; neck = [-20, -21]; hip = [0, -10]; }
+  else if (air) { head = [8, -68]; neck = [5, -58]; hip = [0, -36]; }
+  else { head = [8, -67]; neck = [5, -57]; hip = [0, -35]; }
+  const vx = neck[0] - hip[0], vy = neck[1] - hip[1], ang = Math.atan2(vy, vx);
+  const bdx = Math.sin(ang), bdy = -Math.cos(ang); // unit vector pointing to the runner's back
+  // rect centred on the torso line at t, pushed `back` px toward the back (negative = front)
+  const part = (t, back, len, wid, color) => {
+    ctx.save(); ctx.translate(hip[0] + vx * t, hip[1] + vy * t); ctx.rotate(ang);
+    ctx.fillStyle = color; ctx.fillRect(-len / 2, -back - wid / 2, len, wid); ctx.restore();
+  };
+
+  // gear on the back
+  if (L('rack')) part(0.66, 9, 11 + 3 * L('rack'), 11, '#9b6fe0');
+  if (L('triple')) {
+    part(0.22, 8, 11, 7, '#7fb2ff');
+    if (air) {
+      ctx.save(); ctx.translate(hip[0] + vx * 0.22, hip[1] + vy * 0.22); ctx.rotate(ang);
+      ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(-5, -11); ctx.lineTo(-5, -5); ctx.lineTo(-12 - Math.abs(Math.sin(G.t * 40)) * 6, -8); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // body
+  let legs, arms;
   if (sl) {
-    head = [-27, -27]; neck = [-20, -21];
+    legs = [{ k: [18, -13], f: [35, -4] }]; arms = [{ k: [-14, -18], f: [-6, -5] }];
     ctx.lineWidth = 7; ctx.strokeStyle = col.mint; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(18, -13); ctx.lineTo(35, -4); ctx.stroke();
-    ctx.strokeStyle = col.ink; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(neck[0], neck[1]); ctx.stroke();
-    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(-6, -5); ctx.stroke();
+    ctx.strokeStyle = L('armor') ? '#dfe5fa' : col.ink; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(neck[0], neck[1]); ctx.stroke();
+    ctx.strokeStyle = col.ink; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(-6, -5); ctx.stroke();
   } else if (air) {
-    head = [8, -68]; neck = [5, -58];
     ctx.lineWidth = 7; ctx.strokeStyle = col.mint;
-    limb(0, -36, 16, 17, 1.2, -0.2); limb(0, -36, 16, 17, 0.5, -0.9);
-    ctx.strokeStyle = col.ink; ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(neck[0], neck[1]); ctx.stroke();
-    ctx.lineWidth = 5; limb(neck[0], neck[1] + 2, 12, 12, 2.5, 2.9); limb(neck[0], neck[1] + 2, 12, 12, -2.2, -2.7);
+    legs = [limb(0, -36, 16, 17, 1.2, -0.2), limb(0, -36, 16, 17, 0.5, -0.9)];
+    ctx.strokeStyle = L('armor') ? '#dfe5fa' : col.ink; ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(neck[0], neck[1]); ctx.stroke();
+    ctx.strokeStyle = col.ink; ctx.lineWidth = 5;
+    arms = [limb(neck[0], neck[1] + 2, 12, 12, 2.5, 2.9), limb(neck[0], neck[1] + 2, 12, 12, -2.2, -2.7)];
   } else {
-    head = [8, -67]; neck = [5, -57];
     const a = Math.sin(ph), b = -a;
     ctx.lineWidth = 7; ctx.strokeStyle = col.mint;
-    limb(0, -35, 17, 17, a * 0.95, a * 0.95 - (0.55 + 0.55 * Math.cos(ph + 0.9)));
-    limb(0, -35, 17, 17, b * 0.95, b * 0.95 - (0.55 + 0.55 * Math.cos(-ph + 0.9)));
-    ctx.strokeStyle = col.ink; ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(neck[0], neck[1]); ctx.stroke();
-    ctx.lineWidth = 5;
-    limb(neck[0], neck[1] + 2, 12, 12, b * 0.9, b * 0.9 + 1.2); limb(neck[0], neck[1] + 2, 12, 12, a * 0.9, a * 0.9 + 1.2);
+    legs = [limb(0, -35, 17, 17, a * 0.95, a * 0.95 - (0.55 + 0.55 * Math.cos(ph + 0.9))), limb(0, -35, 17, 17, b * 0.95, b * 0.95 - (0.55 + 0.55 * Math.cos(-ph + 0.9)))];
+    ctx.strokeStyle = L('armor') ? '#dfe5fa' : col.ink; ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(neck[0], neck[1]); ctx.stroke();
+    ctx.strokeStyle = col.ink; ctx.lineWidth = 5;
+    arms = [limb(neck[0], neck[1] + 2, 12, 12, b * 0.9, b * 0.9 + 1.2), limb(neck[0], neck[1] + 2, 12, 12, a * 0.9, a * 0.9 + 1.2)];
   }
+
+  // torso and hips
+  if (L('armor')) { part(0.55, -4.5, 13, 3 + L('armor'), '#b8c4e6'); ctx.fillStyle = '#b8c4e6'; ctx.beginPath(); ctx.arc(neck[0], neck[1] + 1, 4 + L('armor'), 0, 7); ctx.fill(); }
+  if (L('repair')) { part(0.62, -6, 7, 2, '#8fe3ff'); part(0.62, -6, 2, 7, '#8fe3ff'); }
+  if (L('member')) part(0.36, -6, 5, 7, '#ffb3c6');
+  if (L('purse')) {
+    part(0.07, 0, 4, 12, col.gold);
+    ctx.fillStyle = col.gold; ctx.strokeStyle = '#8a6508'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(hip[0] + vx * 0.05 + bdx * 7, hip[1] + vy * 0.05 + bdy * 7, 3.6, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (L('dice')) { part(0.0, 11, 5, 5, '#e8e4ff'); part(0.0, 11, 1.6, 1.6, '#2b2358'); }
+  if (L('magnet')) {
+    ctx.strokeStyle = '#ff9bd0'; ctx.lineWidth = 3; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.arc(hip[0] + vx * 0.1 - bdx * 7, hip[1] + vy * 0.1 - bdy * 7, 3.6, 0, Math.PI); ctx.stroke();
+    ctx.lineCap = 'round';
+  }
+
+  // legs
+  for (const lg of legs) {
+    if (L('smash')) { ctx.fillStyle = col.accent; ctx.beginPath(); ctx.arc(lg.k[0], lg.k[1], 4.2, 0, 7); ctx.fill(); }
+    const ux = lg.f[0] - lg.k[0], uy = lg.f[1] - lg.k[1], ul = Math.hypot(ux, uy) || 1;
+    if (L('coyote')) { ctx.fillStyle = '#9be7a0'; ctx.beginPath(); ctx.arc(lg.f[0] - ux / ul * 8, lg.f[1] - uy / ul * 8, 3.8, 0, 7); ctx.fill(); }
+    if (L('longslide')) { ctx.fillStyle = '#a8c8ff'; ctx.beginPath(); ctx.arc(lg.f[0] + 1.5, lg.f[1], 4.8, 0, 7); ctx.fill(); }
+    if (L('spring')) { ctx.fillStyle = '#ffb86b'; ctx.fillRect(lg.f[0] - 5, lg.f[1] + 2, 11, 2 + L('spring')); }
+  }
+  // hands
+  for (const ar of arms) {
+    if (L('steady')) { ctx.fillStyle = '#b9a6ff'; ctx.beginPath(); ctx.arc(ar.k[0] + (ar.f[0] - ar.k[0]) * 0.62, ar.k[1] + (ar.f[1] - ar.k[1]) * 0.62, 3.6, 0, 7); ctx.fill(); }
+    if (L('grip')) { ctx.fillStyle = '#ffcf9b'; ctx.beginPath(); ctx.arc(ar.f[0], ar.f[1], 4.4, 0, 7); ctx.fill(); }
+  }
+
+  // head
   ctx.fillStyle = col.ink; ctx.beginPath(); ctx.arc(head[0], head[1], 8, 0, 7); ctx.fill();
   ctx.fillStyle = '#1b1240'; ctx.fillRect(head[0] + 1, head[1] - 3, 7, 3);
+  if (L('interest')) { ctx.strokeStyle = col.gold; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(head[0] - 6.6, head[1] - 4.6); ctx.lineTo(head[0] + 6.6, head[1] - 4.6); ctx.stroke(); }
+  if (L('feather')) {
+    const len = 7 + 3 * L('feather');
+    ctx.strokeStyle = '#c9f0ff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(head[0] - 3, head[1] - 6.5); ctx.quadraticCurveTo(head[0] - 5 - len * 0.2, head[1] - 8 - len * 0.7, head[0] - 4 - len * 0.7, head[1] - 7 - len); ctx.stroke();
+  }
   // scarf
   ctx.strokeStyle = col.accent; ctx.lineWidth = 5; ctx.beginPath();
   ctx.moveTo(neck[0], neck[1] - 1);
@@ -1033,7 +1266,7 @@ function drawHUD() {
   let cx = 35;
   const chips = [];
   if (G.shield > 0) chips.push(['盾', '#5ef2c4', G.shield]);
-  for (const r of RELICS) { if (r.id === 'shield') continue; const n = r.id === 'dice' ? G.rerolls : lv(r.id); if (n > 0) chips.push([r.glyph, r.color, n]); }
+  for (const r of ITEMS) { if (r.id === 'shield') continue; const n = r.id === 'dice' ? G.rerolls : lv(r.id); if (n > 0) chips.push([r.glyph, r.color, n]); }
   for (const c of chips) { chip(cx, 102, c[0], c[1], c[2]); cx += c[2] > 1 ? 56 : 36; }
   // stage
   ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(243,239,255,.85)'; ctx.font = `700 16px ${col.font}`;
@@ -1082,6 +1315,7 @@ function frame(now) {
     // dust particles drift back with the world
     for (const q of G.parts) q.x -= (state === 'play' ? G.speed : 0) * dt * 0.6;
     updateParts(dt);
+    if (G.flashT > 0) G.flashT -= dt;
     if (state === 'menu') {
       G.t += dt; G.cam += 120 * dt;
       G.plats = G.plats.filter(pl => pl.x + pl.w > G.cam - 200);
