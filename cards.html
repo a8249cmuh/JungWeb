@@ -1,0 +1,2081 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>幻夜牌局：小丑與命運的契約</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --plum:#3b2358; --plum2:#54307e; --cream:#fff8ec; --ink:#43304f;
+    --pink:#ff6b9d; --pink-d:#e04a7e; --mint:#3ecf9a; --mint-d:#25a878;
+    --yellow:#ffc93c; --yellow-d:#e0a81c; --sky:#5ec8e6; --lav:#b79ced;
+    --card-w: clamp(54px, 10.5vw, 86px);
+  }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Baloo 2","Noto Sans TC",system-ui,sans-serif;
+    color:var(--ink); min-height:100dvh;
+    background:
+      radial-gradient(circle at 12% 18%, rgba(255,201,60,.20) 0 46px, transparent 47px),
+      radial-gradient(circle at 88% 12%, rgba(94,200,230,.22) 0 60px, transparent 61px),
+      radial-gradient(circle at 82% 86%, rgba(255,107,157,.20) 0 54px, transparent 55px),
+      radial-gradient(circle at 8% 88%, rgba(62,207,154,.18) 0 40px, transparent 41px),
+      radial-gradient(rgba(255,255,255,.13) 2.2px, transparent 2.6px),
+      linear-gradient(160deg, #4a2a72 0%, var(--plum) 55%, #2c1847 100%);
+    background-size:auto,auto,auto,auto,34px 34px,auto;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overflow-x:hidden;
+  }
+  button{ font-family:inherit; cursor:pointer; min-height:2.25rem; }
+  button:disabled{ opacity:.45; cursor:not-allowed; }
+  #app{ max-width:1180px; margin:0 auto; padding:14px 14px 26px; }
+
+  /* ---------- layout ---------- */
+  #layout{ display:grid; grid-template-columns:250px 1fr; gap:14px; align-items:start; }
+  .panel{
+    background:var(--cream); border:3px solid #fff; border-radius:22px;
+    box-shadow:0 6px 0 rgba(0,0,0,.22), 0 14px 28px rgba(0,0,0,.25);
+    padding:14px;
+  }
+  /* sidebar */
+  #side .blind-tag{
+    display:inline-block; background:var(--lav); color:#fff; font-weight:800;
+    padding:2px 12px; border-radius:999px; font-size:.85rem; letter-spacing:.04em;
+  }
+  #side .blind-tag.boss{ background:var(--pink); }
+  #side h2{ margin:6px 0 2px; font-size:1.35rem; line-height:1.2; }
+  #bossDesc{ margin:0 0 8px; font-size:.86rem; color:#8a6d9e; min-height:1.1em; }
+  .target-box{ background:#fff; border:2.5px dashed #e6c9f5; border-radius:16px; padding:10px 12px; }
+  .target-box .lbl{ font-size:.78rem; font-weight:700; color:#a07fb8; letter-spacing:.08em; }
+  .target-num{ font-size:1.7rem; font-weight:800; line-height:1.1; color:var(--plum2); }
+  .score-num{ font-size:1.25rem; font-weight:800; color:var(--pink-d); }
+  .bar{ height:14px; background:#f3e4f7; border-radius:999px; overflow:hidden; margin-top:8px; border:2px solid #fff; box-shadow:inset 0 2px 4px rgba(0,0,0,.12); }
+  .bar > div{ height:100%; width:0%; border-radius:999px; background:repeating-linear-gradient(45deg,var(--pink) 0 12px,#ff8fb5 12px 24px); transition:width .6s cubic-bezier(.2,1.4,.4,1); }
+  .stat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .stat{ background:#fff; border-radius:14px; padding:7px 10px; text-align:center; box-shadow:0 3px 0 #ecd9f7; }
+  .stat .v{ font-size:1.3rem; font-weight:800; line-height:1.05; }
+  .stat .k{ font-size:.74rem; font-weight:700; color:#a07fb8; }
+  .stat.money .v{ color:#d99a06; }
+  .side-btns{ display:flex; gap:8px; margin-top:12px; }
+  .side-btns button{ flex:1; }
+
+  /* chunky buttons */
+  .btn{
+    border:none; border-radius:999px; font-weight:800; font-size:1rem; color:#fff;
+    padding:10px 20px; box-shadow:0 5px 0 rgba(0,0,0,.28); transition:transform .08s, box-shadow .08s, filter .15s;
+  }
+  .btn:hover:not(:disabled){ filter:brightness(1.07); }
+  .btn:active:not(:disabled){ transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.28); }
+  .btn-pink{ background:var(--pink); box-shadow:0 5px 0 var(--pink-d); }
+  .btn-mint{ background:var(--mint); box-shadow:0 5px 0 var(--mint-d); }
+  .btn-yellow{ background:var(--yellow); color:#6b4a00; box-shadow:0 5px 0 var(--yellow-d); }
+  .btn-ghost{ background:#fff; color:var(--plum2); box-shadow:0 4px 0 #dcc6f2; font-size:.88rem; padding:8px 12px; }
+  .btn-lav{ background:var(--lav); color:#fff; box-shadow:0 5px 0 #8b6fd8; }
+  .sort-btns button.on{ background:var(--plum2); color:#fff; box-shadow:0 4px 0 #2c1847; }
+  #undoBtn:not(:disabled){ animation:undoPulse 1.6s ease-in-out infinite; }
+  @keyframes undoPulse{ 50%{ filter:brightness(1.14); } }
+  .btn-big{ font-size:1.2rem; padding:14px 34px; }
+
+  /* main column */
+  #main{ display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .row-label{ display:flex; align-items:center; gap:8px; color:#ffe9f4; font-weight:800; font-size:.92rem; letter-spacing:.05em; }
+  .row-label .slots{ color:#cdb2ea; font-weight:700; font-size:.82rem; }
+  #mascotRow, #consumRow{ display:flex; gap:10px; flex-wrap:wrap; min-height:8px; }
+  .empty-slot{
+    width:78px; height:96px; border:2.5px dashed rgba(255,255,255,.35); border-radius:18px;
+    display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.45);
+    font-size:.72rem; font-weight:700; text-align:center; padding:6px;
+  }
+  .mascot{
+    width:78px; border-radius:18px; padding:7px 4px 6px; text-align:center; position:relative;
+    background:linear-gradient(180deg,#fff,#fff2f8); border:3px solid #ffd3e6;
+    box-shadow:0 5px 0 rgba(0,0,0,.25); transition:transform .15s; cursor:pointer;
+  }
+  .mascot:hover{ transform:translateY(-3px) rotate(-1deg); }
+  .mascot .face{ font-size:2rem; line-height:1.15; filter:drop-shadow(0 3px 2px rgba(0,0,0,.15)); }
+  .mascot .nm{ font-size:.74rem; font-weight:800; line-height:1.15; }
+  .mascot .ed{ font-size:.62rem; font-weight:800; color:#fff; border-radius:999px; padding:0 7px; display:inline-block; margin-top:2px; }
+  .mascot.r-rare{ border-color:#a8dcf5; background:linear-gradient(180deg,#fff,#eaf7ff); }
+  .mascot.r-legend{ border-color:var(--yellow); background:linear-gradient(180deg,#fffbe8,#fff3c4); box-shadow:0 5px 0 rgba(0,0,0,.25),0 0 16px rgba(255,201,60,.65); }
+  .mascot.trigger{ animation:boing .45s cubic-bezier(.2,2.2,.4,1); }
+  @keyframes boing{ 0%{transform:scale(1)} 40%{transform:scale(1.22) rotate(-4deg)} 100%{transform:scale(1)} }
+  .consum{
+    width:64px; border-radius:14px; padding:6px 3px 5px; text-align:center; cursor:pointer;
+    background:linear-gradient(180deg,#fff,#f1eaff); border:3px solid #d3bdf5;
+    box-shadow:0 5px 0 rgba(0,0,0,.25); transition:transform .15s;
+  }
+  .consum:hover{ transform:translateY(-3px) rotate(1.5deg); }
+  .consum .face{ font-size:1.5rem; line-height:1.2; }
+  .consum .nm{ font-size:.66rem; font-weight:800; line-height:1.15; }
+  .empty-slot.sm{ width:64px; height:74px; }
+
+  /* play area */
+  #stage{
+    background:rgba(255,255,255,.10); border:3px solid rgba(255,255,255,.22);
+    border-radius:26px; min-height:196px; padding:16px 14px 12px; position:relative;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  }
+  #preview{ text-align:center; color:#fff; min-height:64px; }
+  #preview .hand-name{ font-size:1.5rem; font-weight:800; text-shadow:0 3px 0 rgba(0,0,0,.25); }
+  #preview .hand-name .lv{ font-size:.8rem; background:var(--yellow); color:#6b4a00; border-radius:999px; padding:1px 10px; vertical-align:middle; margin-left:6px; text-shadow:none; }
+  #chipsMult{ font-size:1.45rem; font-weight:800; display:flex; gap:10px; align-items:center; justify-content:center; }
+  #chipsMult .chips{ background:var(--sky); color:#fff; border-radius:14px; padding:1px 16px; box-shadow:0 4px 0 #3599bb; min-width:74px; }
+  #chipsMult .mult{ background:var(--pink); color:#fff; border-radius:14px; padding:1px 16px; box-shadow:0 4px 0 var(--pink-d); min-width:74px; }
+  #chipsMult .x{ color:#ffe9f4; }
+  #preview .hint{ color:#cdb2ea; font-size:.92rem; font-weight:700; }
+  #playedRow{ display:flex; gap:10px; justify-content:center; min-height:calc(var(--card-w)*1.4); align-items:flex-end; flex-wrap:wrap; }
+  #stageMsg{ color:#ffe9f4; font-weight:800; font-size:1.05rem; min-height:1.4em; text-align:center; }
+
+  /* cards */
+  .card{
+    width:var(--card-w); aspect-ratio:5/7; background:linear-gradient(180deg,#ffffff,#fff7fb);
+    border-radius:calc(var(--card-w)*.14); border:2.5px solid #f2d7e8; position:relative;
+    box-shadow:0 5px 10px rgba(0,0,0,.28); user-select:none; flex:none;
+    transition:transform .16s cubic-bezier(.2,1.6,.4,1), box-shadow .16s;
+  }
+  .card .corner{ position:absolute; top:4%; left:7%; text-align:center; line-height:1; font-weight:800; }
+  .card .corner .r{ font-size:calc(var(--card-w)*.26); display:block; }
+  .card .corner .s{ font-size:calc(var(--card-w)*.22); display:block; }
+  .card .corner.br{ top:auto; left:auto; bottom:4%; right:7%; transform:rotate(180deg); }
+  .card .center{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+  }
+  .card .big-suit{ font-size:calc(var(--card-w)*.52); line-height:1; filter:drop-shadow(0 3px 2px rgba(0,0,0,.14)); }
+  .card .face-emoji{ font-size:calc(var(--card-w)*.5); line-height:1.1; }
+  .card .mini-suit{ font-size:calc(var(--card-w)*.24); line-height:1; }
+  .card .cute-face{ font-size:calc(var(--card-w)*.17); letter-spacing:.1em; margin-top:2px; opacity:.85; }
+  .card .enh-tag{
+    position:absolute; bottom:5%; left:50%; transform:translateX(-50%); white-space:nowrap;
+    font-size:calc(var(--card-w)*.15); font-weight:800; color:#fff; border-radius:999px; padding:0 8px; z-index:2;
+  }
+  .card.enh-bonus{ background:linear-gradient(180deg,#eaf7ff,#d6efff); border-color:#8fd0f2; }
+  .card.enh-mult{ background:linear-gradient(180deg,#ffeef6,#ffd9ea); border-color:#ffa8c8; }
+  .card.enh-gold{ background:linear-gradient(180deg,#fffbe0,#ffedb0); border-color:var(--yellow); }
+  .card.enh-wild{ background:linear-gradient(135deg,#ffe3ec,#e3f2ff 45%,#e6ffe9 75%,#fff6d6); border-color:var(--lav); }
+  .card.enh-glass{ background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(214,240,255,.75)); border-color:#bfe6f7; }
+  .card.debuffed{ filter:grayscale(.9) brightness(.82); }
+  .card.debuffed::after{ content:"💤"; position:absolute; top:6%; right:8%; font-size:calc(var(--card-w)*.24); }
+  .card.scoring{ transform:translateY(-14px) scale(1.07); box-shadow:0 0 0 3.5px var(--yellow), 0 14px 22px rgba(0,0,0,.35); z-index:3; }
+  .card.dim{ opacity:.55; filter:saturate(.6); }
+  .card.shake{ animation:shake .3s; }
+  @keyframes shake{ 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .card.deal{ animation:deal .38s cubic-bezier(.2,1.5,.4,1) backwards; }
+  @keyframes deal{ from{ transform:translateY(46px) rotate(5deg) scale(.8); opacity:0; } }
+
+  /* hand */
+  #handWrap{ position:relative; padding-top:22px; }
+  #hand{ display:flex; justify-content:center; align-items:flex-end; min-height:calc(var(--card-w)*1.4 + 20px); }
+  #hand .card{ margin-left:calc(var(--card-w)*-.22); cursor:pointer; }
+  #hand .card:first-child{ margin-left:0; }
+  #hand .card:hover{ transform:translateY(-10px); z-index:5; }
+  #hand .card.sel{ transform:translateY(-24px); box-shadow:0 0 0 3.5px var(--mint), 0 14px 20px rgba(0,0,0,.35); z-index:6; }
+  #deckInfo{ position:absolute; right:2px; top:0; color:#cdb2ea; font-weight:800; font-size:.85rem; }
+
+  #actions{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; align-items:center; }
+  .sort-btns{ display:flex; gap:6px; }
+  .sort-btns button{ font-size:.84rem; padding:7px 14px; }
+
+  /* floaters */
+  .floater{
+    position:absolute; font-weight:800; font-size:1.15rem; pointer-events:none; z-index:20;
+    text-shadow:0 2px 0 rgba(0,0,0,.35); animation:floatUp 1s ease-out forwards; white-space:nowrap;
+  }
+  @keyframes floatUp{ 0%{opacity:0; transform:translate(-50%,6px) scale(.7)} 25%{opacity:1; transform:translate(-50%,-8px) scale(1.15)} 100%{opacity:0; transform:translate(-50%,-52px) scale(1)} }
+
+  /* overlays */
+  .overlay{
+    position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    background:rgba(34,17,58,.72); backdrop-filter:blur(4px); padding:16px; overflow-y:auto;
+  }
+  .overlay.open{ display:flex; }
+  .sheet{
+    background:var(--cream); border:4px solid #fff; border-radius:30px; max-width:860px; width:100%;
+    box-shadow:0 10px 0 rgba(0,0,0,.3), 0 24px 50px rgba(0,0,0,.4); padding:26px 24px; margin:auto;
+    animation:pop .35s cubic-bezier(.2,1.8,.4,1);
+  }
+  @keyframes pop{ from{ transform:scale(.85) translateY(24px); opacity:0; } }
+  .sheet h1{ margin:0; font-size:clamp(2.2rem,7vw,3.4rem); font-weight:800; color:var(--plum2); line-height:1.1; }
+  .sheet h1 .pink{ color:var(--pink); } .sheet h1 .mint{ color:var(--mint-d); }
+  .sheet h2{ margin:0 0 4px; font-size:1.7rem; color:var(--plum2); }
+  .sheet .sub{ color:#8a6d9e; font-weight:700; margin:6px 0 16px; }
+  .how-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin:16px 0; text-align:left; }
+  .how{ background:#fff; border-radius:18px; padding:13px 15px; box-shadow:0 4px 0 #ecd9f7; }
+  .how .ic{ font-size:1.7rem; }
+  .how b{ display:block; margin:3px 0; }
+  .how p{ margin:0; font-size:.88rem; color:#7a5f8f; line-height:1.5; }
+  .deck-pick{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:6px 0 18px; }
+  .deck-opt{
+    border:3px solid #ecd9f7; background:#fff; border-radius:18px; padding:12px 16px; font-weight:800;
+    color:var(--ink); min-width:150px; transition:all .15s; text-align:center;
+  }
+  .deck-opt small{ display:block; font-weight:700; color:#a07fb8; margin-top:2px; }
+  .deck-opt.on{ border-color:var(--pink); background:#fff0f6; transform:translateY(-3px); box-shadow:0 6px 0 #f5c3d8; }
+  .center{ text-align:center; }
+
+  /* shop */
+  .shop-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:12px; margin:14px 0; }
+  .shop-item{
+    background:#fff; border-radius:20px; padding:14px 12px 12px; text-align:center; position:relative;
+    border:3px solid #f0dcfa; box-shadow:0 5px 0 #ecd9f7; display:flex; flex-direction:column; gap:4px;
+  }
+  .shop-item.r-rare{ border-color:#a8dcf5; } .shop-item.r-legend{ border-color:var(--yellow); background:#fffbe8; }
+  .shop-item .face{ font-size:2.6rem; line-height:1.15; }
+  .shop-item .nm{ font-weight:800; font-size:1.02rem; }
+  .shop-item .ds{ font-size:.83rem; color:#7a5f8f; line-height:1.45; flex:1; }
+  .shop-item .tag{ position:absolute; top:8px; left:8px; font-size:.66rem; font-weight:800; color:#fff; background:var(--lav); border-radius:999px; padding:1px 9px; }
+  .shop-item.sold{ opacity:.45; } .shop-item.sold::after{ content:"已售出"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.2rem; color:var(--pink-d); transform:rotate(-8deg); }
+  .price-btn{ margin-top:6px; }
+  .shop-foot{ display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-top:6px; }
+  .sell-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .sell-chip{ background:#fff; border:2.5px solid #f0dcfa; border-radius:999px; padding:4px 6px 4px 12px; font-weight:800; font-size:.86rem; display:flex; align-items:center; gap:8px; }
+  .sell-chip button{ background:#ffe3ec; color:var(--pink-d); border:none; border-radius:999px; font-weight:800; padding:3px 12px; min-height:1.9rem; }
+  .earn-line{ background:#fff; border-radius:16px; padding:10px 16px; font-weight:700; color:#7a5f8f; box-shadow:0 4px 0 #ecd9f7; }
+  .earn-line b{ color:#d99a06; }
+
+  /* help table */
+  .hand-table{ width:100%; border-collapse:collapse; font-size:.92rem; }
+  .hand-table td,.hand-table th{ padding:7px 8px; border-bottom:2px dashed #f0dcfa; text-align:left; }
+  .hand-table th{ color:#a07fb8; font-size:.8rem; }
+  .hand-table .num{ font-weight:800; white-space:nowrap; }
+
+  #toast{
+    position:fixed; left:50%; bottom:calc(22px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,80px); z-index:80; background:#fff; color:var(--ink); font-weight:800;
+    border-radius:999px; padding:11px 22px; box-shadow:0 8px 24px rgba(0,0,0,.35); border:3px solid var(--yellow);
+    transition:transform .3s cubic-bezier(.2,1.6,.4,1); max-width:92vw; text-align:center; pointer-events:none;
+  }
+  #toast.show{ transform:translate(-50%,0); }
+  .confetti{ position:fixed; top:-14px; z-index:70; pointer-events:none; font-size:20px; animation:fall linear forwards; }
+  @keyframes fall{ to{ transform:translateY(108vh) rotate(560deg); } }
+
+  /* ---------- 結算特效（依牌型強度分級） ---------- */
+  #fxLayer{ position:fixed; inset:0; z-index:65; pointer-events:none; overflow:hidden; }
+  .particle{ position:absolute; pointer-events:none; will-change:transform,opacity; line-height:1; }
+  .big-score{
+    position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); z-index:66;
+    font-weight:800; color:#fff; pointer-events:none; white-space:nowrap;
+    text-shadow:0 4px 0 rgba(224,74,126,.85), 0 8px 22px rgba(0,0,0,.4);
+    animation:bigScore 1.15s cubic-bezier(.2,1.8,.4,1) forwards;
+  }
+  @keyframes bigScore{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(.3) rotate(-6deg); }
+    35%{ opacity:1; transform:translate(-50%,-50%) scale(1.18) rotate(2deg); }
+    60%{ transform:translate(-50%,-54%) scale(1); }
+    100%{ opacity:0; transform:translate(-50%,-95%) scale(1.02); }
+  }
+  #stage.fx-glow2{ box-shadow:0 0 0 3px rgba(255,158,196,.8), 0 0 34px rgba(255,107,157,.55); }
+  #stage.fx-glow3{ box-shadow:0 0 0 3.5px rgba(255,201,60,.9), 0 0 46px rgba(255,170,60,.7); }
+  #stage.fx-glow4{ box-shadow:0 0 0 4px rgba(255,201,60,1), 0 0 64px rgba(255,107,157,.85); }
+  #stage.fx-glow5{ animation:rainbowGlow 1.1s linear; }
+  @keyframes rainbowGlow{
+    0%{ box-shadow:0 0 0 4px #ff6b9d, 0 0 70px #ff6b9d; }
+    25%{ box-shadow:0 0 0 4px #ffc93c, 0 0 70px #ffc93c; }
+    50%{ box-shadow:0 0 0 4px #3ecf9a, 0 0 70px #3ecf9a; }
+    75%{ box-shadow:0 0 0 4px #5ec8e6, 0 0 70px #5ec8e6; }
+    100%{ box-shadow:0 0 0 4px #b79ced, 0 0 70px #b79ced; }
+  }
+  #app.shake-sm{ animation:shakeSm .32s; }
+  #app.shake-lg{ animation:shakeLg .45s; }
+  @keyframes shakeSm{ 25%{transform:translate(2px,-1px)} 50%{transform:translate(-2px,1px)} 75%{transform:translate(1px,1px)} }
+  @keyframes shakeLg{ 15%{transform:translate(5px,-3px) rotate(.4deg)} 35%{transform:translate(-5px,3px) rotate(-.4deg)} 55%{transform:translate(4px,2px)} 75%{transform:translate(-3px,-2px)} }
+  .card.celebrate{ animation:celebrate .7s cubic-bezier(.2,2,.4,1); }
+  @keyframes celebrate{ 35%{ transform:translateY(-20px) scale(1.12) rotate(-3deg); } 65%{ transform:translateY(-8px) scale(1.05) rotate(3deg); } }
+  .card.celebrate-spin{ animation:celebrateSpin .85s cubic-bezier(.2,1.6,.4,1); }
+  .shock-ring{
+    position:absolute; left:50%; top:46%; width:60px; height:60px; margin:-30px 0 0 -30px;
+    border-radius:50%; border:5px solid rgba(255,217,60,.95); pointer-events:none; z-index:18;
+    animation:shockRing .85s cubic-bezier(.17,.84,.44,1) forwards;
+  }
+  @keyframes shockRing{ 0%{ transform:scale(.35); opacity:1; } 100%{ transform:scale(6.2); opacity:0; } }
+  .mascot.party{ animation:partyBounce .55s cubic-bezier(.2,2,.4,1) 4; }
+  @keyframes partyBounce{ 40%{ transform:translateY(-16px) rotate(-5deg) scale(1.1); } 70%{ transform:translateY(-4px) rotate(4deg); } }
+  #clearBanner{
+    position:fixed; left:50%; top:34%; transform:translate(-50%,-50%) scale(.6); z-index:75;
+    text-align:center; pointer-events:none; opacity:0; width:max-content; max-width:94vw;
+  }
+  #clearBanner.show{ animation:bannerPop 2.1s cubic-bezier(.2,1.8,.4,1) forwards; }
+  #clearBanner .bt{
+    font-size:clamp(2.4rem,9vw,4.6rem); font-weight:800; color:#fff; line-height:1.12;
+    text-shadow:0 4px 0 var(--pink-d), 0 8px 0 rgba(59,35,88,.55), 0 16px 34px rgba(0,0,0,.45);
+  }
+  #clearBanner.lv3 .bt{ text-shadow:0 4px 0 #d99a06, 0 8px 0 rgba(59,35,88,.55), 0 16px 34px rgba(0,0,0,.45); }
+  #clearBanner.lv4 .bt{
+    background:linear-gradient(90deg,#ff6b9d,#ffc93c,#3ecf9a,#5ec8e6,#b79ced);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 4px 0 rgba(59,35,88,.75)) drop-shadow(0 14px 26px rgba(0,0,0,.4));
+  }
+  #clearBanner .bs{
+    display:inline-block; margin-top:8px; background:rgba(59,35,88,.78); color:#ffe9f4;
+    font-weight:800; font-size:clamp(.92rem,3.4vw,1.1rem); border-radius:999px; padding:5px 20px;
+  }
+  @keyframes bannerPop{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(.5) rotate(-4deg); }
+    18%{ opacity:1; transform:translate(-50%,-50%) scale(1.12) rotate(1.5deg); }
+    30%{ transform:translate(-50%,-50%) scale(1); }
+    82%{ opacity:1; transform:translate(-50%,-54%) scale(1); }
+    100%{ opacity:0; transform:translate(-50%,-66%) scale(1.03); }
+  }
+  @keyframes celebrateSpin{ 40%{ transform:translateY(-26px) scale(1.14) rotate(9deg); } 70%{ transform:translateY(-12px) scale(1.07) rotate(-6deg); } }
+
+  @media (max-width:820px){
+    #layout{ grid-template-columns:1fr; }
+    #side{ order:0; padding:11px 13px; }
+    #side .side-flex{ display:flex; gap:12px; align-items:center; }
+    #side .side-left{ flex:1.15; min-width:0; }
+    #side .side-right{ flex:1; }
+    #side h2{ font-size:1.12rem; }
+    .target-num{ font-size:1.3rem; } .score-num{ font-size:1.05rem; }
+    .stat-grid{ margin-top:0; } .stat .v{ font-size:1.08rem; }
+    .side-btns{ margin-top:8px; }
+    :root{ --card-w: clamp(46px, 12.5vw, 64px); }
+    #app{ padding:10px 10px 20px; }
+    #main{ gap:8px; }
+    .target-box{ padding:7px 10px; }
+    .stat{ padding:5px 6px; }
+    .side-btns button{ white-space:nowrap; font-size:.8rem; padding:7px 6px; }
+    #hand .card{ margin-left:calc(var(--card-w)*-.30); }
+    #handWrap{ padding-top:16px; }
+    .mascot{ width:60px; padding:4px 2px; } .mascot .face{ font-size:1.35rem; }
+    .mascot .nm{ font-size:.66rem; }
+    .empty-slot{ width:60px; height:58px; font-size:.62rem; }
+    .consum{ width:56px; padding:3px 2px; } .consum .face{ font-size:1.15rem; }
+    .empty-slot.sm{ width:56px; height:50px; }
+    #stage{ min-height:150px; padding:10px 10px 8px; gap:6px; }
+    #preview{ min-height:0; }
+    #preview .hand-name{ font-size:1.2rem; }
+    #chipsMult{ font-size:1.15rem; }
+    .btn-big{ font-size:1.05rem; padding:12px 22px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  }
+
+  /* ================= 幻夜契約主題（暗黑哥德 × 魔法契約） ================= */
+  :root{
+    --gold:#d4af37; --gold-l:#f2d98c; --crimson:#c9183f; --crimson-l:#ff2e63;
+    --violet:#7c3aed; --ivory:#f7ecd7; --muted:#d8c6f2; --panel:rgba(33,15,56,.94);
+    --serif:"Noto Serif TC","Noto Sans TC",serif;
+  }
+  body{
+    color:var(--ivory);
+    background:
+      radial-gradient(circle at 10% 6%, rgba(201,24,63,.34) 0 150px, transparent 320px),
+      radial-gradient(circle at 92% 10%, rgba(124,58,237,.36) 0 170px, transparent 340px),
+      radial-gradient(circle at 84% 92%, rgba(212,175,55,.16) 0 130px, transparent 300px),
+      radial-gradient(rgba(242,217,140,.20) 1.4px, transparent 1.9px),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.016) 0 2px, transparent 2px 14px),
+      linear-gradient(165deg,#241040 0%,#160a28 52%,#0c0418 100%);
+    background-size:auto,auto,auto,38px 38px,auto,auto;
+    background-attachment:fixed;
+  }
+  button:focus-visible,.card:focus-visible{ outline:3px solid var(--gold-l); outline-offset:2px; }
+  .panel{
+    background:linear-gradient(180deg,rgba(46,22,76,.96),var(--panel));
+    border:2px solid rgba(212,175,55,.75); border-radius:18px;
+    box-shadow:0 0 0 4px rgba(20,8,38,.85),0 0 0 5.5px rgba(212,175,55,.35),0 16px 34px rgba(0,0,0,.5);
+  }
+  #side .blind-tag{
+    background:rgba(12,4,24,.8); color:var(--gold-l); border:1.5px solid var(--gold);
+    border-radius:4px; letter-spacing:.14em; padding:2px 12px;
+  }
+  #side .blind-tag.boss{ background:linear-gradient(90deg,#7f0d2a,var(--crimson)); color:#ffe9f0; border-color:var(--gold-l); box-shadow:0 0 14px rgba(255,46,99,.55); }
+  #side h2{ font-family:var(--serif); color:var(--ivory); letter-spacing:.04em; }
+  #bossDesc{ color:#ffb3c6; }
+  .target-box{ background:rgba(8,2,18,.55); border:1.5px dashed rgba(212,175,55,.65); border-radius:12px; }
+  .target-box .lbl{ color:#d9c28a; letter-spacing:.22em; }
+  .target-num{ color:var(--gold-l); text-shadow:0 0 14px rgba(212,175,55,.45); }
+  .score-num{ color:#ff7aa8; }
+  .bar{ background:#2a1547; border:1.5px solid rgba(212,175,55,.5); }
+  .bar > div{ background:repeating-linear-gradient(45deg,var(--crimson) 0 12px,#e0457b 12px 24px); box-shadow:0 0 12px rgba(255,46,99,.6); }
+  .stat{ background:rgba(255,255,255,.06); border:1px solid rgba(212,175,55,.35); border-radius:10px; box-shadow:none; }
+  .stat .v{ color:var(--ivory); } .stat .k{ color:#cbb8e8; letter-spacing:.1em; }
+  .stat.money .v{ color:var(--gold-l); }
+  #side .blind-tag{ white-space:nowrap; font-size:.78rem; }
+  #side .side-btns button{ white-space:nowrap; font-size:.8rem; padding:8px 4px; }
+
+  .btn{
+    border:1.5px solid rgba(242,217,140,.65); border-radius:12px; letter-spacing:.05em;
+    box-shadow:0 5px 0 rgba(0,0,0,.55),0 8px 18px rgba(0,0,0,.35);
+  }
+  .btn:active:not(:disabled){ box-shadow:0 1px 0 rgba(0,0,0,.55); }
+  .btn-pink{ background:linear-gradient(180deg,#e8265a,#a30f36); box-shadow:0 5px 0 #5e0820,0 0 18px rgba(255,46,99,.35); }
+  .btn-mint{ background:linear-gradient(180deg,#12805f,#0a5c44); box-shadow:0 5px 0 #053d2c; }
+  .btn-yellow{ background:linear-gradient(180deg,#f2d98c,#d4af37); color:#4a3200; box-shadow:0 5px 0 #8a6d1c; }
+  .btn-ghost{ background:rgba(38,18,66,.92); color:var(--ivory); border-color:rgba(212,175,55,.55); box-shadow:0 4px 0 rgba(0,0,0,.5); }
+  .btn-lav{ background:linear-gradient(180deg,#8b5cf6,#5b21b6); box-shadow:0 5px 0 #340f6e; }
+  .sort-btns button.on{ background:linear-gradient(180deg,#f2d98c,#d4af37); color:#4a3200; box-shadow:0 4px 0 #8a6d1c; }
+
+  .row-label{ color:var(--gold-l); letter-spacing:.16em; font-family:var(--serif); }
+  .row-label::before{ content:"✦"; color:var(--crimson-l); }
+  .row-label .slots{ color:#cbb8e8; font-family:"Noto Sans TC",sans-serif; letter-spacing:.02em; }
+  .empty-slot{ border:1.5px dashed rgba(212,175,55,.45); border-radius:12px; color:#b9a3d9; background:rgba(12,4,24,.4); }
+  .mascot,.consum{
+    background:linear-gradient(180deg,#33195c,#1d0d38); color:var(--ivory);
+    border:2px solid rgba(212,175,55,.7); border-radius:12px;
+    box-shadow:0 5px 0 rgba(0,0,0,.5),inset 0 0 0 1.5px rgba(242,217,140,.18);
+  }
+  .mascot .face,.consum .face{ filter:drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 7px rgba(242,217,140,.35)); }
+  .mascot .nm,.consum .nm{ color:var(--ivory); }
+  .mascot.r-rare{ border-color:#7dd3fc; background:linear-gradient(180deg,#1e2a5c,#141038); box-shadow:0 5px 0 rgba(0,0,0,.5),0 0 14px rgba(125,211,252,.4); }
+  .mascot.r-legend{ border-color:var(--gold-l); background:linear-gradient(180deg,#4a2c10,#2a1408); box-shadow:0 5px 0 rgba(0,0,0,.5),0 0 20px rgba(255,201,60,.65); }
+  .consum{ border-color:rgba(167,139,250,.8); }
+
+  #stage{
+    background:radial-gradient(circle at 50% 46%,rgba(124,58,237,.28),rgba(16,6,32,.72) 68%);
+    border:2px solid rgba(212,175,55,.6); border-radius:18px; overflow:hidden;
+    box-shadow:inset 0 0 44px rgba(0,0,0,.55),0 14px 30px rgba(0,0,0,.4);
+  }
+  #stage::before{
+    content:""; position:absolute; left:50%; top:50%; width:min(380px,88%); aspect-ratio:1;
+    border:1.5px dashed rgba(242,217,140,.4); border-radius:50%;
+    transform:translate(-50%,-50%); animation:ringSpin 70s linear infinite; pointer-events:none;
+  }
+  #stage::after{
+    content:""; position:absolute; left:50%; top:50%; width:min(290px,68%); aspect-ratio:1;
+    border:1px solid rgba(167,139,250,.4); border-radius:50%;
+    box-shadow:0 0 0 10px rgba(124,58,237,.06),inset 0 0 30px rgba(124,58,237,.22);
+    transform:translate(-50%,-50%); pointer-events:none;
+  }
+  @keyframes ringSpin{ to{ transform:translate(-50%,-50%) rotate(360deg); } }
+  #preview,#playedRow,#stageMsg{ position:relative; z-index:1; }
+  #preview .hand-name{ font-family:var(--serif); color:var(--ivory); letter-spacing:.06em; text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 18px rgba(212,175,55,.4); }
+  #preview .hand-name .alias{ font-size:.86rem; color:var(--gold-l); margin-left:8px; letter-spacing:.14em; }
+  #preview .hand-name .lv{ background:linear-gradient(180deg,#f2d98c,#d4af37); color:#4a3200; border-radius:4px; }
+  #chipsMult .chips{ background:linear-gradient(180deg,#6d5df0,#4330b8); border:1.5px solid rgba(242,217,140,.7); border-radius:10px; box-shadow:0 4px 0 #241468; }
+  #chipsMult .mult{ background:linear-gradient(180deg,#e8265a,#a30f36); border:1.5px solid rgba(242,217,140,.7); border-radius:10px; box-shadow:0 4px 0 #5e0820; }
+  #chipsMult .x{ color:var(--gold-l); }
+  #preview .hint{ color:#d8c6f2; }
+  #stageMsg{ color:#ffe9f4; text-shadow:0 2px 6px rgba(0,0,0,.7); }
+  #deckInfo{ color:#cbb8e8; }
+
+  /* 撲克牌：羊皮紙 + 金箔邊框 + 魔法陣 */
+  .card{
+    background:linear-gradient(180deg,#fffaf0,#f6e7c9 78%,#eed9ae);
+    border:2px solid #b98a2e; border-radius:calc(var(--card-w)*.11);
+    box-shadow:0 6px 14px rgba(0,0,0,.5),inset 0 0 0 2.5px rgba(255,255,255,.65),inset 0 0 0 4px rgba(185,138,46,.4);
+  }
+  .card::before{
+    content:""; position:absolute; left:50%; top:50%; width:72%; aspect-ratio:1;
+    border:1.5px dashed rgba(185,138,46,.55); border-radius:50%;
+    transform:translate(-50%,-50%); pointer-events:none;
+  }
+  .card .center{ z-index:1; } .card .corner{ z-index:2; font-family:var(--serif); }
+  .card.suit-heart{ border-color:#c9183f; box-shadow:0 6px 14px rgba(0,0,0,.5),inset 0 0 0 2.5px rgba(255,255,255,.65),inset 0 0 0 4px rgba(201,24,63,.35); }
+  .card.suit-diamond{ border-color:#b97a06; }
+  .card.suit-club{ border-color:#0e7a4f; box-shadow:0 6px 14px rgba(0,0,0,.5),inset 0 0 0 2.5px rgba(255,255,255,.65),inset 0 0 0 4px rgba(14,122,79,.35); }
+  .card.suit-spade{ border-color:#5b21b6; box-shadow:0 6px 14px rgba(0,0,0,.5),inset 0 0 0 2.5px rgba(255,255,255,.65),inset 0 0 0 4px rgba(91,33,182,.38); }
+  .card .big-suit,.card .face-emoji{ filter:drop-shadow(0 3px 3px rgba(74,40,0,.35)); }
+  .card .cute-face{ color:#8a6d3b; }
+  .card.enh-bonus{ background:linear-gradient(180deg,#eef4ff,#cfdefc); border-color:#4f7fe0; }
+  .card.enh-mult{ background:linear-gradient(180deg,#ffeef4,#ffc9da); border-color:var(--crimson); }
+  .card.enh-gold{ background:linear-gradient(180deg,#fff6d6,#ffe28a); border-color:var(--gold); box-shadow:0 6px 14px rgba(0,0,0,.5),0 0 16px rgba(255,201,60,.55); }
+  .card.enh-wild{ background:linear-gradient(135deg,#ffe3ec,#e3f2ff 45%,#e6ffe9 75%,#fff6d6); border-color:var(--violet); box-shadow:0 6px 14px rgba(0,0,0,.5),0 0 16px rgba(124,58,237,.55); }
+  .card.enh-glass{ background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(196,232,250,.8)); border-color:#38b6d9; }
+  .card.debuffed::after{ content:"⛓️"; }
+  .card.scoring{ box-shadow:0 0 0 3px var(--gold-l),0 0 26px rgba(255,201,60,.8),0 14px 22px rgba(0,0,0,.5); }
+  #hand .card.sel{ box-shadow:0 0 0 3px var(--crimson-l),0 0 24px rgba(255,46,99,.75),0 14px 20px rgba(0,0,0,.5); }
+
+  /* overlays / sheets */
+  .overlay{ background:rgba(7,2,16,.8); }
+  .sheet{
+    background:linear-gradient(180deg,#2b1549,#1a0b31); color:var(--ivory);
+    border:2px solid var(--gold); border-radius:20px;
+    box-shadow:0 0 0 6px #140826,0 0 0 8px rgba(212,175,55,.5),0 28px 60px rgba(0,0,0,.65);
+  }
+  .sheet h1{
+    font-family:var(--serif); letter-spacing:.08em;
+    background:linear-gradient(180deg,#fff6d8,#f2d98c 48%,#d4af37 72%,#ff7aa8);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(0,0,0,.55)) drop-shadow(0 0 22px rgba(212,175,55,.35));
+  }
+  .sheet h2{ font-family:var(--serif); color:var(--gold-l); letter-spacing:.08em; }
+  .sheet .sub{ color:var(--muted); }
+  .game-ornament{ color:var(--gold); letter-spacing:.6em; font-size:1rem; margin-bottom:2px; }
+  .game-sub{ font-family:var(--serif); color:#ffb3c6; letter-spacing:.42em; font-weight:700; margin:4px 0 6px; text-indent:.42em; }
+  .how{ background:rgba(255,255,255,.055); border:1px solid rgba(212,175,55,.4); border-radius:14px; box-shadow:none; }
+  .how b{ color:var(--gold-l); font-family:var(--serif); letter-spacing:.06em; }
+  .how p{ color:#e9dcf8; }
+  .deck-pick{ display:grid; grid-template-columns:repeat(auto-fit,minmax(148px,1fr)); gap:10px; }
+  .deck-opt{
+    background:linear-gradient(180deg,#33195c,#1d0d38); color:var(--ivory); min-width:0;
+    border:2px solid rgba(212,175,55,.5); border-radius:14px; font-family:var(--serif); letter-spacing:.04em;
+  }
+  .deck-opt small{ color:#d8c6f2; font-family:"Noto Sans TC",sans-serif; line-height:1.45; }
+  .deck-opt small.pro{ color:#a7e8bd; } .deck-opt small.con{ color:#ffb3c6; }
+  .deck-opt.on{ border-color:var(--gold-l); background:linear-gradient(180deg,#4a1e63,#2b0f3f); transform:translateY(-3px); box-shadow:0 6px 0 rgba(0,0,0,.5),0 0 20px rgba(255,46,99,.45); }
+  .shop-item{ background:linear-gradient(180deg,#33195c,#1d0d38); color:var(--ivory); border:2px solid rgba(212,175,55,.55); border-radius:14px; box-shadow:0 5px 0 rgba(0,0,0,.5); }
+  .shop-item .ds{ color:#e0d0f5; }
+  .shop-item .tag{ background:var(--violet); border:1px solid rgba(242,217,140,.6); border-radius:4px; letter-spacing:.1em; }
+  .shop-item.r-rare{ border-color:#7dd3fc; box-shadow:0 5px 0 rgba(0,0,0,.5),0 0 16px rgba(125,211,252,.35); }
+  .shop-item.r-rare .tag{ background:#1d4ed8; }
+  .shop-item.r-legend{ border-color:var(--gold-l); background:linear-gradient(180deg,#4a2c10,#2a1408); box-shadow:0 5px 0 rgba(0,0,0,.5),0 0 22px rgba(255,201,60,.5); }
+  .shop-item.r-legend .tag{ background:linear-gradient(180deg,#f2d98c,#d4af37); color:#4a3200; }
+  .shop-item.sold::after{ color:#ff7aa8; font-family:var(--serif); letter-spacing:.2em; }
+  .sell-chip{ background:rgba(255,255,255,.07); border:1.5px solid rgba(212,175,55,.5); color:var(--ivory); border-radius:10px; }
+  .sell-chip button{ background:rgba(201,24,63,.3); color:#ffb3c6; border:1px solid rgba(255,122,168,.6); border-radius:8px; }
+  .earn-line{ background:rgba(8,2,18,.55); border:1px dashed rgba(212,175,55,.6); color:#e9dcf8; box-shadow:none; }
+  .earn-line b{ color:var(--gold-l); }
+  .hand-table td,.hand-table th{ border-bottom:1.5px dashed rgba(212,175,55,.35); }
+  .hand-table th{ color:#d9c28a; letter-spacing:.14em; }
+  .hand-table .alias{ color:#ffb3c6; font-size:.82rem; margin-left:6px; }
+  #toast{ background:#1d0d38; color:var(--ivory); border:2px solid var(--gold); border-radius:12px; box-shadow:0 10px 28px rgba(0,0,0,.6),0 0 18px rgba(212,175,55,.3); }
+  .big-score{ font-family:var(--serif); text-shadow:0 4px 0 rgba(163,15,54,.9),0 0 26px rgba(255,201,60,.7),0 8px 22px rgba(0,0,0,.5); }
+  #clearBanner .bt{ font-family:var(--serif); letter-spacing:.06em; text-shadow:0 4px 0 #7f0d2a,0 8px 0 rgba(12,4,24,.7),0 0 34px rgba(255,46,99,.55); }
+  #clearBanner.lv4 .bt{ background:linear-gradient(90deg,#ff2e63,#f2d98c,#a78bfa,#ff2e63); -webkit-background-clip:text; background-clip:text; }
+  #clearBanner .bs{ background:rgba(12,4,24,.85); border:1.5px solid var(--gold); color:var(--gold-l); border-radius:6px; letter-spacing:.08em; }
+  @media (max-width:820px){
+    .deck-pick{ grid-template-columns:repeat(auto-fit,minmax(136px,1fr)); }
+    .sheet{ padding:20px 14px; }
+    .game-sub{ letter-spacing:.3em; }
+    .mascot .nm{ font-size:.64rem; }
+  }
+  @media (prefers-reduced-motion: reduce){ #stage::before{ animation:none; } }
+
+
+  /* ---- 手牌版面：動態牌寬、零重疊，左右點數完整可見 ---- */
+  #hand{ gap:8px; }
+  #hand .card{ margin-left:0 !important; }
+  #hand .card:hover{ z-index:8; }
+  #hand .card.sel{ z-index:9; }
+  .side-btns{ display:grid; grid-template-columns:1fr 1fr; }
+  /* ---- 設定選單 ---- */
+  #settingsOverlay{ z-index:90; }
+  .set-row{ display:flex; align-items:center; gap:12px; margin:16px 0; text-align:left; }
+  .set-row>label{ flex:0 0 124px; font-weight:800; color:var(--gold-l); letter-spacing:.04em; }
+  .set-row input[type=range]{ flex:1; min-width:0; height:34px; accent-color:var(--gold); cursor:pointer; }
+  .set-val{ flex:0 0 52px; text-align:right; font-weight:800; color:var(--ivory); }
+  .set-check{ width:27px; height:27px; accent-color:var(--crimson-l); cursor:pointer; flex:none; }
+  .seg{ display:flex; gap:8px; flex:1; }
+  .seg button{ flex:1; padding:9px 4px; }
+  .seg button.on{ background:linear-gradient(180deg,#f2d98c,#d4af37); color:#4a3200; box-shadow:0 4px 0 #8a6d1c; }
+  @media (max-width:820px){
+    .set-row>label{ flex-basis:98px; font-size:.92rem; }
+    .set-val{ flex-basis:44px; }
+  }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="layout">
+    <!-- sidebar -->
+    <aside id="side" class="panel">
+      <div class="side-flex">
+        <div class="side-left">
+          <span class="blind-tag" id="blindTag">第 1 關</span>
+          <h2 id="blindName">小點心關</h2>
+          <p id="bossDesc"></p>
+          <div class="target-box">
+            <div class="lbl">目標分數</div>
+            <div class="target-num" id="targetNum">200</div>
+            <div class="lbl" style="margin-top:4px">目前分數</div>
+            <div class="score-num" id="scoreNum">0</div>
+            <div class="bar"><div id="scoreBar"></div></div>
+          </div>
+        </div>
+        <div class="side-right">
+          <div class="stat-grid">
+            <div class="stat"><div class="v" id="statHands">4</div><div class="k">剩餘出牌</div></div>
+            <div class="stat"><div class="v" id="statDiscards">3</div><div class="k">剩餘棄牌</div></div>
+            <div class="stat money"><div class="v" id="statMoney">$6</div><div class="k">金幣</div></div>
+            <div class="stat"><div class="v" id="statAnte">1 / 8</div><div class="k">關卡進度</div></div>
+          </div>
+          <div class="side-btns">
+            <button class="btn btn-ghost" id="helpBtn" type="button">牌型一覽</button>
+            <button class="btn btn-ghost" id="musicBtn" type="button" title="背景音樂（BGM）開關">BGM：開</button>
+            <button class="btn btn-ghost" id="soundBtn" type="button" title="音效開關">音效：開</button>
+            <button class="btn btn-ghost" id="settingsBtn" type="button" title="開啟設定選單（音量、特效、動畫速度）">⚙ 選單</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- main -->
+    <div id="main">
+      <div>
+        <div class="row-label">契約吉祥物 <span class="slots" id="mascotSlots"></span></div>
+        <div id="mascotRow"></div>
+      </div>
+      <div>
+        <div class="row-label">命運封印 <span class="slots">選好手牌後點封印使用</span></div>
+        <div id="consumRow"></div>
+      </div>
+
+      <section id="stage">
+        <div id="preview"><div class="hint">從手牌選 1～5 張，締結你的命運契約吧！</div></div>
+        <div id="playedRow"></div>
+        <div id="stageMsg"></div>
+      </section>
+
+      <div id="handWrap">
+        <div id="deckInfo"></div>
+        <div id="hand"></div>
+      </div>
+
+      <div id="actions">
+        <button class="btn btn-pink btn-big" id="playBtn" type="button">出牌！</button>
+        <button class="btn btn-yellow btn-big" id="discardBtn" type="button">棄牌</button>
+        <button class="btn btn-lav" id="undoBtn" type="button" disabled title="命運回溯（悔牌）：收回最近一次出牌或棄牌，完整還原分數、次數與手牌">↩ 命運回溯</button>
+        <div class="sort-btns">
+          <button class="btn btn-ghost" id="sortRank" type="button">依點數排</button>
+          <button class="btn btn-ghost" id="sortSuit" type="button">依花色排</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- start -->
+<div class="overlay open" id="startOverlay">
+  <div class="sheet center">
+    <div style="font-size:2.4rem;line-height:1.25;margin-bottom:2px">🎭 🃏 🐰</div><div class="game-ornament">✦ ☾ ✦</div>
+    <h1>幻夜牌局</h1><div class="game-sub">小丑與命運的契約</div>
+    <p class="sub">暗夜契約 Roguelike — 與可愛吉祥物締結契約，衝破 8 大關的命運審判！</p>
+    <div class="how-grid">
+      <div class="how"><span class="ic">🃏</span><b>締結牌型契約</b><p>從手牌選 1～5 張出牌。對子、順子、同花……牌型越強，籌碼 × 倍率越高。</p></div>
+      <div class="how"><span class="ic">🔮</span><b>籌碼 × 倍率</b><p>每張計分牌加上它的點數籌碼，再乘上倍率就是得分。在出牌次數用完前達到目標分！</p></div>
+      <div class="how"><span class="ic">🎭</span><b>契約吉祥物 ×38</b><p>過關後逛命運商店，招募會自動觸發加成的吉祥物、升級牌型的星辰契約與命運封印，組出你的流派牌組。</p></div>
+      <div class="how"><span class="ic">🌙</span><b>命運審判 Boss</b><p>每一大關的第三小關是 Boss，會以封印規則搗亂。撐過第 8 大關，你就是幻夜牌王！</p></div>
+    </div>
+    <div style="font-weight:800;color:var(--gold-l);margin-bottom:8px;font-family:var(--serif);letter-spacing:.2em">✦ 選擇你的契約牌組 ✦</div>
+    <div class="deck-pick" id="deckPick">
+      <button class="deck-opt on" data-deck="normal" type="button">🌙 幻夜牌組<small class="pro">✦ 標準契約，攻守均衡</small><small>開局 $6 · 無代價</small></button>
+      <button class="deck-opt" data-deck="rich" type="button">💰 黃金契約牌組<small class="pro">✦ 開局 $16，商店任你挑</small><small class="con">☾ 代價：吉祥物欄 -1</small></button>
+      <button class="deck-opt" data-deck="lucky" type="button">🧵 命運絲線牌組<small class="pro">✦ 開局隨機吉祥物 ×1</small><small>由命運決定你的流派起點</small></button>
+      <button class="deck-opt" data-deck="alchemy" type="button">🦆 棄牌鍊金牌組<small class="pro">✦ 每回合棄牌 +2 · 開局命運封印 ×1</small><small class="con">☾ 代價：每回合出牌 -1</small></button>
+      <button class="deck-opt" data-deck="noble" type="button">👑 人頭貴族牌組<small class="pro">✦ 牌組移除 2～5，只留高牌與人頭</small><small class="con">☾ 代價：手牌上限 -1 · 開局 $4</small></button>
+    </div>
+    <button class="btn btn-pink btn-big" id="startBtn" type="button">締結契約，開始 ▶</button>
+    <p class="sub" style="margin:12px 0 0">命運可以改寫：按「↩ 命運回溯」可收回上一手（悔牌）；依點數／依花色排列會自動記住，下一輪照樣排好。</p>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+      <button class="btn btn-ghost" id="musicBtn2" type="button" title="背景音樂（BGM）開關">🎵 BGM：開</button>
+      <button class="btn btn-ghost" id="soundBtn2" type="button" title="音效開關">🔔 音效：開</button>
+      <button class="btn btn-ghost" id="settingsBtnStart" type="button" title="開啟設定選單（音量、特效、動畫速度）">⚙ 設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- shop -->
+<div class="overlay" id="shopOverlay">
+  <div class="sheet">
+    <h2>🎭 命運契約商店</h2>
+    <p class="sub" id="shopSub"></p>
+    <div class="earn-line" id="earnLine"></div>
+    <div class="shop-grid" id="shopGrid"></div>
+    <div id="sellArea"></div>
+    <div class="shop-foot">
+      <button class="btn btn-yellow" id="rerollBtn" type="button">🔀 重新進貨 $3</button>
+      <button class="btn btn-ghost" id="settingsBtnShop" type="button" title="開啟設定選單（音量、特效、動畫速度）">⚙ 設定</button>
+      <button class="btn btn-lav" id="shopUndoBtn" type="button" style="display:none" title="命運回溯（悔牌）：收回剛才過關的那一手，離開商店重打">↩ 命運回溯上一手</button>
+      <div style="font-weight:800;font-size:1.15rem;color:var(--gold-l)" id="shopMoney"></div>
+      <button class="btn btn-mint btn-big" id="nextBtn" type="button">下一關 ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- help -->
+<div class="overlay" id="helpOverlay">
+  <div class="sheet">
+    <h2>🃏 牌型契約一覽</h2>
+    <p class="sub">買星辰契約卡可以升級牌型，讓基礎籌碼與倍率一起長大。</p>
+    <table class="hand-table"><thead><tr><th>牌型</th><th>等級</th><th>籌碼</th><th>倍率</th><th>升級加成</th></tr></thead>
+    <tbody id="handTableBody"></tbody></table>
+    <p class="sub" style="margin-top:14px">計分牌的點數：2～10 照面值，J／Q／K 為 10，A 為 11。只有組成牌型的牌會計分（同花、順子、葫蘆需 5 張）。</p>
+    <div class="center"><button class="btn btn-pink" id="helpClose" type="button">知道了</button></div>
+  </div>
+</div>
+
+<!-- end -->
+<div class="overlay" id="endOverlay">
+  <div class="sheet center">
+    <div style="font-size:3rem;line-height:1.1" id="endEmoji">🏆</div>
+    <h1 id="endTitle" style="font-size:2.4rem">勝利！</h1>
+    <p class="sub" id="endSub"></p>
+    <div class="how-grid" id="endStats" style="max-width:560px;margin:16px auto"></div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-lav btn-big" id="endUndoBtn" type="button" style="display:none" title="命運回溯（悔牌）：收回最後一手，回到牌桌重打">↩ 命運回溯最後一手</button>
+      <button class="btn btn-yellow btn-big" id="endlessBtn" type="button" style="display:none">繼續無盡模式 ∞</button>
+      <button class="btn btn-pink btn-big" id="againBtn" type="button">再來一局</button>
+    </div>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-label="遊戲設定">
+  <div class="sheet" style="max-width:560px">
+    <h2>⚙ 命運選單</h2>
+    <p class="sub">調整立即生效並自動保存，關閉後回到原來的牌局。</p>
+    <div class="set-row"><label for="setMaster">總音量</label>
+      <input type="range" id="setMaster" min="0" max="100" step="1"><span class="set-val" id="setMasterVal"></span></div>
+    <div class="set-row"><label for="setBgm">BGM 音量</label>
+      <input type="range" id="setBgm" min="0" max="100" step="1"><span class="set-val" id="setBgmVal"></span></div>
+    <div class="set-row"><label for="setBgmOn">BGM 開關</label>
+      <input type="checkbox" class="set-check" id="setBgmOn"><span style="color:var(--muted);font-weight:700">神秘暗夜圓舞曲</span></div>
+    <div class="set-row"><label for="setSfx">音效音量</label>
+      <input type="range" id="setSfx" min="0" max="100" step="1"><span class="set-val" id="setSfxVal"></span></div>
+    <div class="set-row"><label for="setSfxOn">音效開關</label>
+      <input type="checkbox" class="set-check" id="setSfxOn"><span style="color:var(--muted);font-weight:700">出牌、計分與過關音效</span></div>
+    <div class="set-row"><label>特效強度</label>
+      <div class="seg" id="setFxSeg">
+        <button class="btn btn-ghost" type="button" data-fx="0.45">低調</button>
+        <button class="btn btn-ghost" type="button" data-fx="1">標準</button>
+        <button class="btn btn-ghost" type="button" data-fx="1.5">華麗</button>
+      </div></div>
+    <div class="set-row"><label>動畫速度</label>
+      <div class="seg" id="setSpeedSeg">
+        <button class="btn btn-ghost" type="button" data-speed="0.7">慢</button>
+        <button class="btn btn-ghost" type="button" data-speed="1">標準</button>
+        <button class="btn btn-ghost" type="button" data-speed="1.5">快</button>
+      </div></div>
+    <div class="center" style="margin-top:20px">
+      <button class="btn btn-pink btn-big" id="settingsClose" type="button">繼續遊戲 ▶</button>
+    </div>
+  </div>
+</div>
+
+<div id="fxLayer" aria-hidden="true"></div>
+<div id="clearBanner" aria-hidden="true"><div class="bt"></div><div><span class="bs"></span></div></div>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ================= 資料定義 ================= */
+var SUITS = [
+  { id:"heart",   sym:"♥", name:"緋紅之心", color:"#d9043d" },
+  { id:"diamond", sym:"♦", name:"黃昏之鑽", color:"#b97a06" },
+  { id:"club",    sym:"♣", name:"荊棘之杖", color:"#0e7a4f" },
+  { id:"spade",   sym:"♠", name:"幻夜之刃", color:"#5b21b6" }
+];
+var RANKS = ["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
+var FACE_EMOJI = { J:"🐥", Q:"🐱", K:"🦁" };
+
+var HAND_TYPES = {
+  high:     { name:"高牌", alias:"孤星一擲",       chips:5,   mult:1, upChips:10, upMult:1, planet:"冥王星", pEmoji:"🪐" },
+  pair:     { name:"對子", alias:"雙生契約",       chips:10,  mult:2, upChips:15, upMult:1, planet:"水星",   pEmoji:"☿️" },
+  twopair:  { name:"兩對", alias:"四重奏鳴",       chips:20,  mult:2, upChips:20, upMult:1, planet:"天王星", pEmoji:"🛸" },
+  three:    { name:"三條", alias:"三位一體",       chips:30,  mult:3, upChips:20, upMult:2, planet:"金星",   pEmoji:"🌟" },
+  straight: { name:"順子", alias:"命運連鎖",       chips:30,  mult:4, upChips:30, upMult:3, planet:"土星",   pEmoji:"🪐" },
+  flush:    { name:"同花", alias:"同色共鳴",       chips:35,  mult:4, upChips:15, upMult:2, planet:"木星",   pEmoji:"🌕" },
+  full:     { name:"葫蘆", alias:"陰陽合一",       chips:40,  mult:4, upChips:25, upMult:2, planet:"地球",   pEmoji:"🌍" },
+  four:     { name:"四條", alias:"四天王降臨",       chips:60,  mult:7, upChips:30, upMult:3, planet:"火星",   pEmoji:"🔴" },
+  sflush:   { name:"同花順", alias:"終焉之順",     chips:100, mult:8, upChips:40, upMult:4, planet:"海王星", pEmoji:"🔵" }
+};
+var HAND_ORDER = ["sflush","four","full","flush","straight","three","twopair","pair","high"];
+
+var ENH = {
+  bonus:{ name:"星輝", color:"#3b5bdb" },
+  mult: { name:"緋紅", color:"#c9183f" },
+  gold: { name:"黃金", color:"#b97a06" },
+  wild: { name:"小丑", color:"#7c3aed" },
+  glass:{ name:"玻璃", color:"#0e7a9e" }
+};
+
+/* 吉祥物：hook 分三種
+   card: 每張計分牌觸發 fn(card,ctx) -> {chips,mult,xmult,money}
+   hand: 牌型結算時觸發 fn(ctx)
+   passive / endRound / scaling 由欄位處理 */
+function hasPair(ctx){ return ctx.maxCount>=2; }
+var MASCOTS = [
+  { id:"bunny",  emoji:"🐰", name:"小兔子", title:"月影疾風",   rarity:"common", cost:4, desc:"+5 倍率", hand:function(){ return {mult:5}; } },
+  { id:"chick",  emoji:"🐤", name:"小雞仔", title:"黎明之啼",   rarity:"common", cost:4, desc:"+40 籌碼", hand:function(){ return {chips:40}; } },
+  { id:"kitty",  emoji:"🐱", name:"招財貓", title:"千金之瞳",   rarity:"common", cost:5, desc:"打出對子（含）以上牌型時 +8 倍率", hand:function(ctx){ return hasPair(ctx)?{mult:8}:null; } },
+  { id:"puppy",  emoji:"🐶", name:"小柴犬", title:"連鎖之牙",   rarity:"common", cost:5, desc:"打出順子時 +12 倍率", hand:function(ctx){ return ctx.type==="straight"||ctx.type==="sflush"?{mult:12}:null; } },
+  { id:"berry",  emoji:"🍓", name:"草莓精靈", title:"緋紅之心", rarity:"common", cost:5, desc:"每張計分的 ♥ 牌 +3 倍率", card:function(c){ return c.suit==="heart"?{mult:3}:null; } },
+  { id:"lemon",  emoji:"🍋", name:"檸檬精靈", title:"黃昏金輝", rarity:"common", cost:5, desc:"每張計分的 ♦ 牌 +30 籌碼", card:function(c){ return c.suit==="diamond"?{chips:30}:null; } },
+  { id:"bee",    emoji:"🐝", name:"小蜜蜂", title:"荊棘蜜語",   rarity:"common", cost:5, desc:"每張計分的 ♣ 牌 +20 籌碼", card:function(c){ return c.suit==="club"?{chips:20}:null; } },
+  { id:"bfly",   emoji:"🦋", name:"小蝴蝶", title:"幻夢蝶舞",   rarity:"common", cost:5, desc:"每張計分的 ♠ 牌 +3 倍率", card:function(c){ return c.suit==="spade"?{mult:3}:null; } },
+  { id:"piggy",  emoji:"🐷", name:"存錢小豬", title:"黃金寶庫", rarity:"common", cost:6, desc:"每回合結束 +$4", endRound:4 },
+  { id:"frog",   emoji:"🐸", name:"小青蛙", title:"命運跳躍",   rarity:"common", cost:6, desc:"每回合棄牌次數 +1", passive:{discards:1} },
+  { id:"owl",    emoji:"🦉", name:"貓頭鷹", title:"夜巡賢者",   rarity:"rare",   cost:7, desc:"每回合出牌次數 +1", passive:{hands:1} },
+  { id:"turtle", emoji:"🐢", name:"小烏龜", title:"永恆守護",   rarity:"rare",   cost:7, desc:"手牌上限 +1", passive:{handSize:1} },
+  { id:"penguin",emoji:"🐧", name:"小企鵝", title:"極夜貴族",   rarity:"common", cost:6, desc:"每張計分的人頭牌（J/Q/K）+30 籌碼", card:function(c){ return c.rank>=11&&c.rank<=13?{chips:30}:null; } },
+  { id:"star",   emoji:"⭐", name:"小星星", title:"命運星輝",   rarity:"rare",   cost:7, desc:"每張計分的 A +8 倍率", card:function(c){ return c.rank===14?{mult:8}:null; } },
+  { id:"snowman",emoji:"⛄", name:"小雪人", title:"冬夜誓約",   rarity:"common", cost:5, desc:"每剩餘 1 次棄牌 +3 倍率", hand:function(ctx){ return ctx.discardsLeft>0?{mult:3*ctx.discardsLeft}:null; } },
+  { id:"moon",   emoji:"🌙", name:"月亮婆婆", title:"夢境女王", rarity:"rare",   cost:7, desc:"打出高牌或對子時 ×2 倍率", hand:function(ctx){ return (ctx.type==="high"||ctx.type==="pair")?{xmult:2}:null; } },
+  { id:"panda",  emoji:"🐼", name:"小熊貓", title:"陰陽調和",   rarity:"rare",   cost:8, desc:"打出同花時 ×2 倍率", hand:function(ctx){ return ctx.isFlush?{xmult:2}:null; } },
+  { id:"octo",   emoji:"🐙", name:"小章魚", title:"深海之腕",   rarity:"rare",   cost:8, desc:"打出順子時 ×2 倍率", hand:function(ctx){ return ctx.isStraight?{xmult:2}:null; } },
+  { id:"fox",    emoji:"🦊", name:"小狐狸", title:"幻術之瞳",   rarity:"rare",   cost:8, desc:"打出三條（含）以上時 ×2 倍率", hand:function(ctx){ return ctx.maxCount>=3?{xmult:2}:null; } },
+  { id:"bear",   emoji:"🐻", name:"大熊熊", title:"王者咆哮",   rarity:"rare",   cost:7, desc:"打出葫蘆或四條時 +15 倍率", hand:function(ctx){ return (ctx.type==="full"||ctx.type==="four")?{mult:15}:null; } },
+  { id:"rainbow",emoji:"🌈", name:"小彩虹", title:"天空契約",   rarity:"rare",   cost:8, desc:"計分牌包含 3 種以上花色時 ×2.5 倍率", hand:function(ctx){ var s={}; ctx.scoring.forEach(function(c){ if(c.enh!=="wild") s[c.suit]=1; }); return Object.keys(s).length>=3?{xmult:2.5}:null; } },
+  { id:"koala",  emoji:"🐨", name:"無尾熊", title:"夢遊仙境",   rarity:"common", cost:6, desc:"每張計分的人頭牌 +4 倍率", card:function(c){ return c.rank>=11&&c.rank<=13?{mult:4}:null; } },
+  { id:"monkey", emoji:"🐵", name:"小猴子", title:"雙生幻影",   rarity:"rare",   cost:8, desc:"第一張計分牌重複觸發一次", retriggerFirst:true },
+  { id:"icecream",emoji:"🍦",name:"冰淇淋", title:"極寒甜心",   rarity:"common", cost:5, desc:"+100 籌碼，每出一次牌 -6", scaling:"icecream" },
+  { id:"popcorn",emoji:"🍿", name:"爆米花", title:"爆裂星塵",   rarity:"common", cost:5, desc:"+20 倍率，每過一回合 -3", scaling:"popcorn" },
+  { id:"dragon", emoji:"🐲", name:"小青龍", title:"蒼天之龍",   rarity:"legend", cost:9, desc:"每次出牌，永久成長 ×0.2 倍率", scaling:"dragon" },
+  { id:"unicorn",emoji:"🦄", name:"獨角獸", title:"聖潔獨角",   rarity:"legend", cost:10, desc:"×3 倍率", hand:function(){ return {xmult:3}; } },
+  { id:"raccoon",emoji:"🦝", name:"小浣熊", title:"夜行盜賊", rarity:"common", cost:6, desc:"回合結束時，每剩餘 1 次出牌 +$2", endRoundPerHand:2 },
+  /* ---- 幻夜契約新增 10 隻 ---- */
+  { id:"bat",    emoji:"🦇", name:"小蝙蝠", title:"夜幕之瞳", rarity:"common", cost:5, desc:"每張計分的 2～5 點牌 +4 倍率", card:function(c){ return c.rank<=5?{mult:4}:null; } },
+  { id:"spider", emoji:"🕷️", name:"小蜘蛛", title:"命運絲線", rarity:"common", cost:6, desc:"每張計分的偶數牌（2/4/6/8/10/Q）+25 籌碼", card:function(c){ return c.rank%2===0?{chips:25}:null; } },
+  { id:"hamster",emoji:"🐹", name:"小倉鼠", title:"黃金金庫", rarity:"common", cost:6, desc:"每持有 $5，+2 倍率（上限 +16）", hand:function(ctx){ var v=Math.min(16,Math.floor(ctx.money/5)*2); return v>0?{mult:v}:null; } },
+  { id:"koi",    emoji:"🐠", name:"小錦鯉", title:"雙色命運", rarity:"rare",   cost:7, desc:"計分牌至少 4 張且剛好 2 種花色時 ×2 倍率", hand:function(ctx){ if(ctx.scoring.length<4) return null; var su={}; ctx.scoring.forEach(function(c){ if(c.enh!=="wild") su[c.suit]=1; }); return Object.keys(su).length===2?{xmult:2}:null; } },
+  { id:"sheep",  emoji:"🐑", name:"小綿羊", title:"五芒星陣", rarity:"rare",   cost:7, desc:"打出剛好 5 張牌時 +12 倍率", hand:function(ctx){ return ctx.playedCount===5?{mult:12}:null; } },
+  { id:"duck",   emoji:"🦆", name:"小鴨鴨", title:"棄牌鍊金", rarity:"rare",   cost:7, desc:"每次棄牌永久成長 +2 倍率（上限 +12）", scaling:"discardGrowth" },
+  { id:"demon",  emoji:"😈", name:"小惡魔", title:"契約代價", rarity:"rare",   cost:8, desc:"×2.5 倍率，但每次出牌支付 $2（金幣不足時不觸發）", hand:function(ctx){ return ctx.money>=2?{xmult:2.5,money:-2}:null; } },
+  { id:"otter",  emoji:"🦦", name:"小水獺", title:"假面舞會", rarity:"rare",   cost:8, desc:"人頭牌（J/Q/K）的計分效果重複觸發一次", retriggerFace:true },
+  { id:"blackcat",emoji:"🐈‍⬛",name:"小黑貓", title:"封印之瞳", rarity:"rare",   cost:9, desc:"每張計分的強化牌（星輝/緋紅/黃金/小丑/玻璃）額外 ×1.5 倍率", card:function(c){ return c.enh?{xmult:1.5}:null; } },
+  { id:"hedgehog",emoji:"🦔",name:"小刺蝟", title:"絕境逆轉", rarity:"legend", cost:9, desc:"最後一次出牌時 ×3 倍率", hand:function(ctx){ return ctx.handsLeft===0?{xmult:3}:null; } }
+];
+var MASCOT_BY_ID = {}; MASCOTS.forEach(function(m){ MASCOT_BY_ID[m.id]=m; });
+
+var EDITIONS = {
+  foil:  { name:"月輝", color:"#3b5bdb", desc:"+50 籌碼", chips:50 },
+  holo:  { name:"幻彩", color:"#c9183f", desc:"+10 倍率", mult:10 },
+  poly:  { name:"彩鑽", color:"#7c3aed", desc:"×1.5 倍率", xmult:1.5 }
+};
+
+var STICKERS = [
+  { id:"bonus", emoji:"✨", name:"星輝封印", desc:"選最多 2 張手牌，變成星輝牌（計分 +30 籌碼）", max:2 },
+  { id:"mult",  emoji:"🌹", name:"緋紅契約印", desc:"選最多 2 張手牌，變成緋紅牌（計分 +4 倍率）", max:2 },
+  { id:"gold",  emoji:"🪙", name:"黃金封印", desc:"選最多 2 張手牌，變成黃金牌（計分 +$3）", max:2 },
+  { id:"wild",  emoji:"🎭", name:"小丑面具印", desc:"選 1 張手牌，變成小丑牌（可當任何花色）", max:1 },
+  { id:"glass", emoji:"💎", name:"命運玻璃印", desc:"選 1 張手牌，變成玻璃牌（計分 ×2 倍率，1/4 機率碎裂）", max:1 },
+  { id:"copy",  emoji:"🪞", name:"雙生鏡印", desc:"選 1 張手牌，複製一張一模一樣的進牌組", max:1 },
+  { id:"cut",   emoji:"✂️", name:"斷線剪刀印", desc:"選最多 2 張手牌，永久剪斷它們與命運的絲線（瘦身牌組）", max:2 }
+];
+
+var BOSSES = [
+  { id:"sleepy", emoji:"🐻", name:"夢縛瞌睡熊", desc:"人頭牌（J/Q/K）被夢境封印，不計分", debuffFace:true },
+  { id:"berryrain",emoji:"🌹",name:"緋紅雨之靈", desc:"所有 ♥ 緋紅之心被封印，不計分", debuffSuit:"heart" },
+  { id:"bluenight",emoji:"🌌",name:"幻夜藍莓夜", desc:"所有 ♠ 幻夜之刃被封印，不計分", debuffSuit:"spade" },
+  { id:"glove",  emoji:"🧤", name:"荊棘小手套", desc:"荊棘纏手：手牌上限 -1", handSize:-1 },
+  { id:"teacher",emoji:"🦉", name:"審判貓頭鷹", desc:"命運審判：棄牌次數 -2", discards:-2 },
+  { id:"picky",  emoji:"🐰", name:"五芒挑食兔", desc:"五芒星陣：每次出牌必須剛好 5 張", mustFive:true }
+];
+var BLIND_NAMES = ["小盲注 · 序章","大盲注 · 狂想曲","Boss · 命運審判"];
+var ANTE_BASE = [200,600,1400,3200,6500,12000,21000,34000];
+var BLIND_MULT = [1,1.4,1.8];
+var BLIND_REWARD = [4,5,6];
+
+/* ================= 狀態 ================= */
+var G = null;
+var cardSeq = 0;
+/* 排列方式：玩家選過就記住，補牌/下一輪/重整後都照此排 */
+var sortMode = "rank";
+try{
+  var savedSort = window.localStorage && localStorage.getItem("mengmeng-sort-mode");
+  if(savedSort==="suit"||savedSort==="rank") sortMode=savedSort;
+}catch(e){}
+function setSortMode(mode){
+  sortMode=mode;
+  try{ localStorage.setItem("mengmeng-sort-mode",mode); }catch(e){}
+}
+function applySort(){
+  if(!G||!G.hand) return;
+  if(sortMode==="suit"){
+    var order={heart:0,diamond:1,club:2,spade:3};
+    G.hand.sort(function(a,b){ return order[a.suit]-order[b.suit] || b.rank-a.rank; });
+  }else{
+    G.hand.sort(function(a,b){ return b.rank-a.rank || a.suit.localeCompare(b.suit); });
+  }
+}
+function newDeck(){
+  var d=[];
+  SUITS.forEach(function(s){ for(var r=2;r<=14;r++){ d.push({uid:++cardSeq, rank:r, suit:s.id, enh:null}); } });
+  return d;
+}
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+function rankLabel(r){ return r<=10?String(r):({11:"J",12:"Q",13:"K",14:"A"})[r]; }
+function cardChips(c){ return c.rank===14?11:Math.min(c.rank,10); }
+function suitOf(c){ return SUITS.filter(function(s){return s.id===c.suit;})[0]; }
+function fmt(n){ return Math.round(n).toLocaleString("en-US"); }
+
+function freshGame(deckChoice){
+  var levels={}; Object.keys(HAND_TYPES).forEach(function(k){ levels[k]=1; });
+  var startMoney={normal:6,rich:16,lucky:6,alchemy:6,noble:4}[deckChoice];
+  if(startMoney===undefined) startMoney=6;
+  var deck=newDeck();
+  if(deckChoice==="noble") deck=deck.filter(function(c){ return c.rank>=6; }); /* 人頭貴族：移除 2~5 */
+  G = {
+    deckChoice:deckChoice, deck:deck, drawPile:[], hand:[], selected:{},
+    mascots:[], consumables:[], levels:levels,
+    ante:1, blind:0, boss:null, target:0, score:0,
+    handsLeft:4, discardsLeft:3, handSize:8,
+    money: startMoney,
+    mascotSlots: deckChoice==="rich"?4:5, consumSlots:2,
+    deckMods:{ hands:deckChoice==="alchemy"?-1:0,
+               discards:deckChoice==="alchemy"?2:0,
+               handSize:deckChoice==="noble"?-1:0 },
+    busy:false, over:false, endless:false,
+    undo:null, flowToken:0, celebrating:false, pendingCeleb:null,
+    stats:{ handsPlayed:0, bestHand:0, moneyEarned:0, mascotsBought:0 },
+    shop:null
+  };
+  if(deckChoice==="lucky"){
+    var pool=MASCOTS.filter(function(m){return m.rarity==="common";});
+    G.mascots.push(makeMascot(pool[Math.floor(Math.random()*pool.length)].id,null));
+  }
+  if(deckChoice==="alchemy"){
+    G.consumables.push(STICKERS[Math.floor(Math.random()*STICKERS.length)]);
+  }
+}
+function makeMascot(id, edition){
+  return { id:id, edition:edition||null, counter:0 };
+}
+function mascotDef(m){ return MASCOT_BY_ID[m.id]; }
+function sellValue(m){ return Math.max(1, Math.floor((mascotDef(m).cost + (m.edition?2:0))/2)); }
+
+/* ================= 設定（選單） =================
+   總音量 / BGM / 音效 / 特效強度 / 動畫速度，localStorage 保存、立即生效。 */
+var SETTINGS={ master:1, bgm:0.55, sfx:0.9, musicOn:true, soundOn:true, fx:1, speed:1 };
+try{
+  var savedSettings=window.localStorage && JSON.parse(localStorage.getItem("huanye-settings")||"null");
+  if(savedSettings) Object.keys(SETTINGS).forEach(function(k){
+    if(savedSettings[k]!==undefined) SETTINGS[k]=savedSettings[k];
+  });
+}catch(e){}
+function saveSettings(){
+  try{ localStorage.setItem("huanye-settings",JSON.stringify(SETTINGS)); }catch(e){}
+}
+function applyAudioSettings(){
+  if(!audioCtx) return;
+  var t=audioCtx.currentTime;
+  if(masterGain) masterGain.gain.setTargetAtTime(SETTINGS.master,t,0.03);
+  if(sfxGain) sfxGain.gain.setTargetAtTime(SETTINGS.sfx,t,0.03);
+  if(musicGain&&BGM.playing) musicGain.gain.setTargetAtTime(SETTINGS.bgm,t,0.05);
+}
+
+/* ================= 音訊：BGM + 音效 =================
+   BGM 為 WebAudio 即時合成的神秘暗夜小調圓舞曲（Am–F–Dm–E），
+   低音持續音 + 弦樂長音墊底 + 稀疏音樂盒琶音；第一次互動後才啟動。 */
+var audioCtx=null, soundOn=SETTINGS.soundOn, musicOn=SETTINGS.musicOn;
+var sfxGain=null, musicGain=null, masterGain=null;
+function ensureAudio(){
+  if(!audioCtx){
+    try{
+      audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      masterGain=audioCtx.createGain(); masterGain.gain.value=SETTINGS.master; masterGain.connect(audioCtx.destination);
+      sfxGain=audioCtx.createGain(); sfxGain.gain.value=SETTINGS.sfx; sfxGain.connect(masterGain);
+      musicGain=audioCtx.createGain(); musicGain.gain.value=0.0; musicGain.connect(masterGain);
+    }catch(e){ return false; }
+  }
+  if(audioCtx.state==="suspended") audioCtx.resume();
+  return true;
+}
+function beep(freq, dur, type, vol, delay){
+  if(!soundOn || !ensureAudio()) return;
+  try{
+    var t = audioCtx.currentTime + (delay||0);
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(vol||0.12,t); g.gain.exponentialRampToValueAtTime(0.001,t+(dur||0.12));
+    o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t+(dur||0.12)+0.02);
+  }catch(e){}
+}
+function sweep(f1,f2,dur,type,vol,delay){
+  if(!soundOn || !ensureAudio()) return;
+  try{
+    var t=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine";
+    o.frequency.setValueAtTime(f1,t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t+dur);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol||0.1,t+dur*0.3);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
+/* 紙牌「唰」的摩擦聲：短促濾波噪音，逐張出牌/棄牌/悔牌都用它打底 */
+var noiseBuf=null;
+function cardSnap(delay, vol, bright){
+  if(!soundOn || !ensureAudio()) return;
+  try{
+    if(!noiseBuf){
+      noiseBuf=audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate*0.12), audioCtx.sampleRate);
+      var d=noiseBuf.getChannelData(0);
+      for(var i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length);
+    }
+    var t=audioCtx.currentTime+(delay||0);
+    var src=audioCtx.createBufferSource(); src.buffer=noiseBuf;
+    var bp=audioCtx.createBiquadFilter(); bp.type="bandpass";
+    bp.frequency.value=bright||2100; bp.Q.value=0.9;
+    var g=audioCtx.createGain();
+    g.gain.setValueAtTime(vol||0.16,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.11);
+    src.connect(bp); bp.connect(g); g.connect(sfxGain);
+    src.start(t); src.stop(t+0.13);
+  }catch(e){}
+}
+var PENTA=[0,2,4,7,9,12,14,16,19,21];
+function sfx(name, arg){
+  arg=arg||{};
+  if(name==="select"){ /* 點數越大音越高 */
+    var r=typeof arg==="number"?arg:(arg.rank||7);
+    cardSnap(0,0.07,2600); beep(midiHz(70+(r-2)*0.7),0.09,"sine",0.085);
+  }
+  else if(name==="deselect"){ var r2=typeof arg==="number"?arg:(arg.rank||7);
+    sweep(midiHz(72+(r2-2)*0.7),midiHz(64+(r2-2)*0.7),0.08,"sine",0.065); }
+  else if(name==="card") beep(440+Math.random()*220,0.09,"triangle",0.1);
+  else if(name==="cardPlay"){ /* 逐張出牌：紙牌聲 + 依順序與點數升高的五聲音階 */
+    var i=arg.i||0, rank=arg.rank||7, dl=i*0.095;
+    cardSnap(dl,0.17,1900+rank*70);
+    var note=62+PENTA[Math.min(i,PENTA.length-1)]+Math.round((rank-2)*0.45);
+    beep(midiHz(note),0.16,"triangle",0.105,dl);
+    beep(midiHz(note)*2,0.1,"sine",0.035,dl+0.012);
+  }
+  else if(name==="scoreCard"){ /* 計分彈跳：點數越大、越後面計分，音越高 */
+    var si=arg.i||0, sr=arg.rank||7;
+    cardSnap(0,0.09,2800);
+    beep(midiHz(74+PENTA[Math.min(si,PENTA.length-1)]*0.7+(sr-2)*0.5),0.11,"triangle",0.1);
+  }
+  else if(name==="discardCard"){ var di=arg.i||0;
+    cardSnap(di*0.07,0.13,1500); beep(midiHz(66-di*2.2),0.1,"triangle",0.07,di*0.07); }
+  else if(name==="play"){ sweep(300,900,0.22,"triangle",0.1); }
+  else if(name==="discard") sweep(700,240,0.24,"triangle",0.09);
+  else if(name==="undo"){ /* 倒帶感：音高下滑再彈回 + 紙牌收回聲 */
+    sweep(980,420,0.2,"sine",0.1); sweep(520,880,0.16,"triangle",0.09,0.17);
+    for(var u=0;u<4;u++) cardSnap(0.05+u*0.06,0.1,1700+u*260);
+    beep(1046,0.14,"sine",0.08,0.34);
+  }
+  else if(name==="sort"){ for(var q=0;q<6;q++) cardSnap(q*0.045,0.09,2000+q*180);
+    beep(880,0.09,"sine",0.06,0.27); }
+  else if(name==="chip") beep(760+Math.min(10,typeof arg==="number"?arg:0)*70,0.08,"square",0.045);
+  else if(name==="mult"){ beep(523,0.1,"triangle",0.11); beep(784,0.12,"triangle",0.11,0.07); }
+  else if(name==="xmult"){ [523,659,784,1046].forEach(function(f,i){ beep(f,0.13,"triangle",0.12,i*0.07); }); }
+  else if(name==="boom"){ sweep(160,55,0.4,"sine",0.2); [659,784,1046,1319,1568].forEach(function(f,i){ beep(f,0.16,"triangle",0.11,i*0.06); }); }
+  else if(name==="coin"){ beep(988,0.09,"square",0.06); beep(1319,0.16,"square",0.06,0.08); }
+  else if(name==="win1"){ [523,659,784,1046].forEach(function(f,i){ beep(f,0.18,"triangle",0.12,i*0.1); }); }
+  else if(name==="win2"){ [523,659,784,1046,784,1046].forEach(function(f,i){ beep(f,0.18,"triangle",0.12,i*0.1); });
+    beep(1319,0.3,"sine",0.1,0.62); }
+  else if(name==="win3"){ [392,523,659,784,1046,1319].forEach(function(f,i){ beep(f,0.2,"triangle",0.13,i*0.11); });
+    [1046,1319,1568].forEach(function(f,i){ beep(f,0.34,"sine",0.1,0.72+i*0.09); });
+    sweep(180,60,0.45,"sine",0.16,0.55); }
+  else if(name==="win4"){ /* 最終通關：完整小號角 + 連續閃爍琶音 */
+    [523,523,523,659,784,1046].forEach(function(f,i){ beep(f,0.22,"triangle",0.13,i*0.14); });
+    [784,988,1175,1568,1319,1568,2093].forEach(function(f,i){ beep(f,0.2,"sine",0.09,0.9+i*0.11); });
+    [523,659,784,1046].forEach(function(f){ beep(f,0.7,"triangle",0.07,1.75); });
+    sweep(160,50,0.6,"sine",0.18,0.8);
+  }
+  else if(name==="win"){ sfx("win2"); }
+  else if(name==="lose"){ [392,330,262].forEach(function(f,i){ beep(f,0.28,"sine",0.12,i*0.18); }); }
+  else if(name==="buy"){ beep(784,0.09,"square",0.06); beep(1175,0.15,"square",0.06,0.08); }
+}
+
+/* ---- BGM：幻夜圓舞曲（3/4 小調，Am–F–Dm–E，4 小節循環）----
+   每小節 6 個八分音符：第 1 拍低音持續音，2、3 拍柔和五度音，
+   弦樂式長音墊底，旋律為稀疏音樂盒琶音（0 = 休止），E 和弦的
+   G# 導音帶來命運契約的懸念感，循環銜接回 Am 不突兀。 */
+var BGM = {
+  playing:false, timer:null, step:0, nextTime:0,
+  bpm:88,
+  chords:[ [57,60,64],[53,57,60],[50,53,57],[52,56,59] ],   /* Am F Dm E */
+  bass:[45,41,38,40],
+  melody:[ /* 24 個八分音符，0 = 休止 */
+    76,0,72,0,71,0,
+    69,0,72,0,0,0,
+    74,0,72,0,71,0,
+    68,0,71,0,76,0
+  ]
+};
+function midiHz(m){ return 440*Math.pow(2,(m-69)/12); }
+function musicNote(midi, t, dur, vol, type){
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type||"triangle"; o.frequency.value=midiHz(midi);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+0.015);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(musicGain); o.start(t); o.stop(t+dur+0.05);
+  if(type!=="sine"){ /* 音樂盒泛音 */
+    var o2=audioCtx.createOscillator(), g2=audioCtx.createGain();
+    o2.type="sine"; o2.frequency.value=midiHz(midi)*3;
+    g2.gain.setValueAtTime(0.0001,t);
+    g2.gain.exponentialRampToValueAtTime(vol*0.22,t+0.01);
+    g2.gain.exponentialRampToValueAtTime(0.001,t+dur*0.5);
+    o2.connect(g2); g2.connect(musicGain); o2.start(t); o2.stop(t+dur*0.5+0.05);
+  }
+}
+function bgmSchedule(){
+  var stepDur=60/BGM.bpm/2;   /* 八分音符；每小節 6 步 = 3/4 圓舞曲 */
+  while(BGM.nextTime < audioCtx.currentTime + 0.28){
+    var s=BGM.step, bar=Math.floor(s/6)%4, inBar=s%6, t=BGM.nextTime;
+    var mel=BGM.melody[s%24];
+    if(mel) musicNote(mel,t,0.9,0.13,"triangle");   /* 稀疏音樂盒旋律，長尾音 */
+    if(inBar===0){
+      musicNote(BGM.bass[bar],t,stepDur*6,0.15,"sine");            /* 低音持續音 */
+      BGM.chords[bar].forEach(function(n){ musicNote(n,t,stepDur*6,0.032,"sine"); }); /* 弦樂長音墊 */
+    }
+    if(inBar===2||inBar===4){
+      musicNote(BGM.bass[bar]+7,t,stepDur*2,0.055,"sine");         /* 圓舞曲 2、3 拍 */
+      musicNote(BGM.chords[bar][inBar===2?1:2]+12,t,0.5,0.03,"triangle"); /* 微弱鐘琴點綴 */
+    }
+    BGM.step++; BGM.nextTime+=stepDur;
+  }
+}
+function updateMusicBtn(){
+  var label = !musicOn ? "BGM：關" : (BGM.playing ? "BGM：開 ♪" : "BGM：開");
+  ["musicBtn","musicBtn2"].forEach(function(id){
+    var b=$(id); if(b) b.textContent=(id==="musicBtn2"?"🎵 ":"")+label;
+  });
+}
+function updateSoundBtn(){
+  ["soundBtn","soundBtn2"].forEach(function(id){
+    var b=$(id); if(b) b.textContent=(id==="soundBtn2"?"🔔 ":"")+"音效："+(soundOn?"開":"關");
+  });
+}
+function startBGM(){
+  if(!musicOn || BGM.playing || !ensureAudio()) return;
+  BGM.playing=true; BGM.step=0; BGM.nextTime=audioCtx.currentTime+0.06;
+  musicGain.gain.cancelScheduledValues(audioCtx.currentTime);
+  musicGain.gain.setValueAtTime(musicGain.gain.value,audioCtx.currentTime);
+  musicGain.gain.linearRampToValueAtTime(SETTINGS.bgm,audioCtx.currentTime+0.8);
+  bgmSchedule();
+  BGM.timer=setInterval(bgmSchedule,110);
+  updateMusicBtn();
+}
+function stopBGM(){
+  if(!BGM.playing) { updateMusicBtn(); return; }
+  BGM.playing=false;
+  clearInterval(BGM.timer); BGM.timer=null;
+  if(audioCtx&&musicGain){
+    musicGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    musicGain.gain.setValueAtTime(musicGain.gain.value,audioCtx.currentTime);
+    musicGain.gain.linearRampToValueAtTime(0.0,audioCtx.currentTime+0.35);
+  }
+  updateMusicBtn();
+}
+
+/* ================= 牌型判定 ================= */
+function evaluate(cards){
+  var counts={}, ranks=cards.map(function(c){return c.rank;});
+  ranks.forEach(function(r){ counts[r]=(counts[r]||0)+1; });
+  var groups=Object.keys(counts).map(function(r){return {rank:+r,count:counts[r]};})
+    .sort(function(a,b){ return b.count-a.count || b.rank-a.rank; });
+  var maxCount=groups[0].count;
+  var nonWild=cards.filter(function(c){return c.enh!=="wild";});
+  var isFlush = cards.length===5 && nonWild.every(function(c){return c.suit===nonWild[0].suit;});
+  var uniq=Object.keys(counts).map(Number).sort(function(a,b){return a-b;});
+  var isStraight=false;
+  if(cards.length===5 && uniq.length===5){
+    if(uniq[4]-uniq[0]===4) isStraight=true;
+    if(uniq.join(",")==="2,3,4,5,14") isStraight=true;
+  }
+  var type, scoring;
+  function byRank(r){ return cards.filter(function(c){return c.rank===r;}); }
+  if(isStraight&&isFlush){ type="sflush"; scoring=cards.slice(); }
+  else if(maxCount===4){ type="four"; scoring=byRank(groups[0].rank); }
+  else if(maxCount===3&&groups[1]&&groups[1].count===2){ type="full"; scoring=cards.slice(); }
+  else if(isFlush){ type="flush"; scoring=cards.slice(); }
+  else if(isStraight){ type="straight"; scoring=cards.slice(); }
+  else if(maxCount===3){ type="three"; scoring=byRank(groups[0].rank); }
+  else if(maxCount===2&&groups[1]&&groups[1].count===2){ type="twopair"; scoring=byRank(groups[0].rank).concat(byRank(groups[1].rank)); }
+  else if(maxCount===2){ type="pair"; scoring=byRank(groups[0].rank); }
+  else { type="high"; var hi=Math.max.apply(null,ranks); scoring=[cards.filter(function(c){return c.rank===hi;})[0]]; }
+  scoring.sort(function(a,b){ return b.rank-a.rank; });
+  var royal = type==="sflush" && uniq[0]===10;
+  return { type:type, scoring:scoring, maxCount:maxCount, isFlush:isFlush, isStraight:isStraight, royal:royal };
+}
+function handBase(type){
+  var h=HAND_TYPES[type], lv=G.levels[type];
+  return { chips:h.chips+h.upChips*(lv-1), mult:h.mult+h.upMult*(lv-1), level:lv, name:h.name };
+}
+function isDebuffed(c){
+  if(!G.boss||G.blind!==2) return false;
+  if(G.boss.debuffFace && c.rank>=11&&c.rank<=13) return true;
+  if(G.boss.debuffSuit && c.suit===G.boss.debuffSuit && c.enh!=="wild") return true;
+  return false;
+}
+</script>
+<script>
+"use strict";
+/* ================= DOM 小工具 ================= */
+function $(id){ return document.getElementById(id); }
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove("show"); },2400);
+}
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, G&&G.skipAnim? Math.min(ms,30):ms/(SETTINGS.speed||1)); }); }
+function floater(anchorEl, text, color){
+  var stage=$("stage"), a=anchorEl.getBoundingClientRect(), s=stage.getBoundingClientRect();
+  var f=document.createElement("div"); f.className="floater"; f.textContent=text; f.style.color=color||"#fff";
+  f.style.left=(a.left-s.left+a.width/2)+"px"; f.style.top=(a.top-s.top-6)+"px";
+  stage.appendChild(f); setTimeout(function(){ f.remove(); },1050);
+}
+function confetti(count, icons){
+  icons=icons||["🎭","⭐","🌙","💖","🃏","✨"];
+  var n=Math.round((count||36)*(SETTINGS.fx||1)*(window.innerWidth<600?0.6:1)*(reducedMotion()?0.35:1));
+  for(var i=0;i<n;i++){
+    var d=document.createElement("div"); d.className="confetti";
+    d.textContent=icons[i%icons.length];
+    d.style.left=(Math.random()*100)+"vw";
+    d.style.animationDuration=(1.6+Math.random()*1.6)+"s";
+    d.style.animationDelay=(Math.random()*0.5)+"s";
+    document.body.appendChild(d);
+    (function(el){ setTimeout(function(){ el.remove(); },3800); })(d);
+  }
+}
+
+/* ================= 結算特效分級 =================
+   tier 1 弱（高牌/對子）小星星；2 中（兩對/三條）愛心彩紙；
+   3 強（順子/同花）光暈+密集粒子；4 很強（葫蘆/四條）微震+連續爆發；
+   5 傳說（同花順）彩虹光+大震+三連爆。得分占比與倍率可再往上推一級。 */
+function handTier(type, total, target, mult){
+  var base={high:1,pair:1,twopair:2,three:2,straight:3,flush:3,full:4,four:4,sflush:5}[type]||1;
+  if(target>0 && total>=target) base+=2;
+  else if(target>0 && total>=target*0.5) base+=1;
+  if(mult>=20) base+=1;
+  return Math.max(1,Math.min(5,base));
+}
+var FX_ICONS={
+  1:["✨","⭐"],
+  2:["💖","✨","🌙","⭐"],
+  3:["💖","🌹","✨","🃏","⭐"],
+  4:["🎭","💖","🌙","✨","🔮","⭐","🪙"],
+  5:["🌙","🎭","👑","💖","✨","🃏","⭐","🪙"]
+};
+function reducedMotion(){ return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+function burst(x, y, tier, scale){
+  if(reducedMotion()) tier=Math.min(tier,1);
+  var counts=[0,9,20,38,60,90];
+  var n=Math.round(counts[tier]*(scale||1)*(SETTINGS.fx||1)*(window.innerWidth<600?0.65:1));
+  var icons=FX_ICONS[tier], layer=$("fxLayer");
+  for(var i=0;i<n;i++){
+    var p=document.createElement("div"); p.className="particle";
+    p.textContent=icons[Math.floor(Math.random()*icons.length)];
+    var size=(13+Math.random()*10+tier*3.5);
+    p.style.fontSize=size+"px"; p.style.left=x+"px"; p.style.top=y+"px";
+    layer.appendChild(p);
+    var ang=Math.random()*Math.PI*2;
+    var dist=(46+Math.random()*70)*(0.55+tier*0.24);
+    var dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist-(36+tier*14);
+    var rot=(Math.random()*420-210);
+    var dur=720+Math.random()*620+tier*90;
+    var anim=p.animate([
+      { transform:"translate(-50%,-50%) scale(.4) rotate(0deg)", opacity:1 },
+      { transform:"translate(calc(-50% + "+(dx*0.72)+"px), calc(-50% + "+(dy-26)+"px)) scale(1.15) rotate("+(rot*0.6)+"deg)", opacity:1, offset:0.55 },
+      { transform:"translate(calc(-50% + "+dx+"px), calc(-50% + "+(dy+96+tier*16)+"px)) scale(.85) rotate("+rot+"deg)", opacity:0 }
+    ],{ duration:dur, easing:"cubic-bezier(.17,.84,.44,1)" });
+    (function(el,a){ a.onfinish=function(){ el.remove(); }; setTimeout(function(){ el.remove(); },dur+300); })(p,anim);
+  }
+}
+function sparkleAt(el, tier){
+  var r=el.getBoundingClientRect();
+  burst(r.left+r.width/2, r.top+r.height/2, Math.min(2,tier), 0.32);
+}
+function finaleFX(tier, total, scoringEls){
+  var stage=$("stage"), r=stage.getBoundingClientRect();
+  var cx=r.left+r.width/2, cy=r.top+r.height*0.46;
+  /* 舞台光暈 */
+  stage.classList.remove("fx-glow2","fx-glow3","fx-glow4","fx-glow5");
+  if(tier>=2){ void stage.offsetWidth; stage.classList.add("fx-glow"+tier);
+    setTimeout(function(){ stage.classList.remove("fx-glow"+tier); },1250); }
+  /* 計分牌歡呼彈跳 */
+  scoringEls.forEach(function(el,i){
+    setTimeout(function(){
+      el.classList.remove("celebrate","celebrate-spin"); void el.offsetWidth;
+      el.classList.add(tier>=4?"celebrate-spin":"celebrate");
+    }, i*70);
+  });
+  /* 粒子爆發：強牌連續多波 */
+  burst(cx,cy,tier,1);
+  if(tier>=3 && !reducedMotion()){
+    var ring=document.createElement("div"); ring.className="shock-ring";
+    if(tier>=5) ring.style.borderColor="rgba(255,107,157,.95)";
+    stage.appendChild(ring);
+    setTimeout(function(){ ring.remove(); },900);
+  }
+  if(tier>=3) scoringEls.forEach(function(el,i){ setTimeout(function(){ sparkleAt(el,tier); },120+i*80); });
+  if(tier>=4) setTimeout(function(){ burst(cx-r.width*0.24,cy-10,tier,0.7); burst(cx+r.width*0.24,cy-10,tier,0.7); },260);
+  if(tier>=5) setTimeout(function(){ burst(cx,cy-30,5,0.9); },520);
+  /* 螢幕微震 */
+  if(tier>=4 && !reducedMotion()){
+    var app=$("app"), cls=tier>=5?"shake-lg":"shake-sm";
+    app.classList.remove("shake-sm","shake-lg"); void app.offsetWidth; app.classList.add(cls);
+    setTimeout(function(){ app.classList.remove(cls); },520);
+  }
+  /* 放大得分字 */
+  if(tier>=2){
+    var big=document.createElement("div"); big.className="big-score";
+    big.textContent="+"+fmt(total);
+    big.style.fontSize=(1.7+tier*0.55)+"rem";
+    stage.appendChild(big);
+    setTimeout(function(){ big.remove(); },1200);
+  }
+}
+
+/* ================= 通關慶祝（四級） =================
+   lv1 小關：橫幅+彩紙+一波煙火
+   lv2 大餐關：更多彩紙+兩波煙火+吉祥物跳舞
+   lv3 Boss：大橫幅+三波煙火+星星愛心雨+吉祥物跳舞
+   lv4 最終通關：彩虹橫幅+五波煙火+大量彩紙雨+全體慶祝
+   全部 pointer-events:none，不擋按鈕；點畫面任意處可跳過等待。 */
+function fireworks(waves, tier){
+  for(var w=0;w<waves;w++){
+    (function(wave){
+      setTimeout(function(){
+        var x=window.innerWidth*(0.16+Math.random()*0.68);
+        var y=window.innerHeight*(0.16+Math.random()*0.3);
+        burst(x,y,tier,0.95);
+      }, wave*300);
+    })(w);
+  }
+}
+function mascotsParty(){
+  document.querySelectorAll("#mascotRow .mascot").forEach(function(el,i){
+    el.classList.remove("party"); void el.offsetWidth;
+    el.style.animationDelay=(i*110)+"ms";
+    el.classList.add("party");
+    setTimeout(function(){ el.classList.remove("party"); el.style.animationDelay=""; },2800);
+  });
+}
+function showClearBanner(level,title,sub){
+  var b=$("clearBanner"); if(!b) return;
+  b.className="lv"+level;
+  b.querySelector(".bt").textContent=title;
+  b.querySelector(".bs").textContent=sub||"";
+  void b.offsetWidth;
+  b.classList.add("show");
+}
+function hideClearBanner(){
+  var b=$("clearBanner"); if(b) b.classList.remove("show");
+}
+function clearCelebration(level, sub){
+  var titles=["","契約達成！✦","大盲注突破！🌙","Boss 封印解除！🎭","幻夜牌王誕生！👑"];
+  showClearBanner(level,titles[level],sub);
+  sfx("win"+level);
+  confetti([0,42,64,96,150][level]);
+  fireworks([0,1,2,3,5][level], Math.min(5,2+level));
+  if(level>=2) mascotsParty();
+  if(level>=3) confetti(level===4?90:56,["⭐","💖","✨","🌙","👑"]);
+  if(level>=4) setTimeout(function(){ confetti(80); fireworks(3,5); },900);
+}
+function scheduleAfterCelebration(fn, ms){
+  G.celebrating=true;
+  var token=G.flowToken;
+  G.pendingCeleb={ fn:fn, token:token,
+    timer:setTimeout(function(){ finishCelebration(); }, ms) };
+}
+function finishCelebration(){
+  if(!G||!G.pendingCeleb) return;
+  var pend=G.pendingCeleb;
+  G.pendingCeleb=null; G.celebrating=false;
+  clearTimeout(pend.timer); hideClearBanner();
+  if(pend.token===G.flowToken) pend.fn();
+}
+function cancelCelebration(){
+  if(G&&G.pendingCeleb){ clearTimeout(G.pendingCeleb.timer); G.pendingCeleb=null; }
+  if(G) G.celebrating=false;
+  hideClearBanner();
+}
+
+/* ================= 卡牌 DOM ================= */
+function cardEl(c, opts){
+  opts=opts||{};
+  var s=suitOf(c), el=document.createElement("div");
+  el.className="card suit-"+c.suit+(c.enh?" enh-"+c.enh:"")+(isDebuffed(c)?" debuffed":"")+(opts.deal?" deal":"");
+  el.dataset.uid=c.uid;
+  if(opts.deal) el.style.animationDelay=(opts.delay||0)+"ms";
+  var label=rankLabel(c.rank);
+  var center;
+  if(FACE_EMOJI[label]){
+    center='<div class="face-emoji">'+FACE_EMOJI[label]+'</div><div class="mini-suit" style="color:'+s.color+'">'+s.sym+'</div>';
+  } else if(c.rank===14){
+    center='<div class="big-suit" style="color:'+s.color+'">'+s.sym+'</div><div class="cute-face">• ᴗ •</div>';
+  } else {
+    center='<div class="big-suit" style="color:'+s.color+'">'+s.sym+'</div><div class="cute-face">• ᴗ •</div>';
+  }
+  el.innerHTML =
+    '<div class="corner" style="color:'+s.color+'"><span class="r">'+label+'</span><span class="s">'+s.sym+'</span></div>'+
+    '<div class="center">'+center+'</div>'+
+    '<div class="corner br" style="color:'+s.color+'"><span class="r">'+label+'</span><span class="s">'+s.sym+'</span></div>'+
+    (c.enh?'<div class="enh-tag" style="background:'+ENH[c.enh].color+'">'+ENH[c.enh].name+'</div>':"");
+  el.title=label+s.sym+" "+s.name+(c.enh?" · "+ENH[c.enh].name+"牌":"")+(isDebuffed(c)?"（被封印，不計分）":"");
+  el.setAttribute("role","button"); el.setAttribute("aria-label","手牌 "+el.title);
+  return el;
+}
+function selectedCards(){ return G.hand.filter(function(c){ return G.selected[c.uid]; }); }
+
+function fitHandCards(){
+  /* 依容器寬度與手牌張數動態計算牌寬：零重疊，左上與右下點數完整可見 */
+  var wrap=$("handWrap"), hand=$("hand");
+  if(!wrap||!hand||!G) return;
+  var avail=wrap.clientWidth||360;
+  var n=Math.max(1,G.hand.length);
+  var gap=avail<520?5:8;
+  var w=Math.min(86,Math.max(26,Math.floor((avail-gap*(n-1))/n)));
+  wrap.style.setProperty("--card-w",w+"px");
+  hand.style.gap=gap+"px";
+}
+function renderHand(deal){
+  applySort(); updateSortBtns(); fitHandCards();
+  var hand=$("hand"); hand.innerHTML="";
+  G.hand.forEach(function(c,i){
+    var el=cardEl(c,{deal:!!deal,delay:i*55});
+    if(G.selected[c.uid]) el.classList.add("sel");
+    el.addEventListener("click",function(){ toggleSelect(c,el); });
+    hand.appendChild(el);
+  });
+  $("deckInfo").textContent="命運牌堆剩 "+G.drawPile.length+" 張";
+  updatePreview(); updateButtons();
+}
+function toggleSelect(c, el){
+  if(G.busy||G.over) return;
+  if(G.selected[c.uid]){ delete G.selected[c.uid]; el.classList.remove("sel"); sfx("deselect",c.rank); }
+  else{
+    if(selectedCards().length>=5){
+      el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+      toast("最多只能選 5 張喔！"); return;
+    }
+    G.selected[c.uid]=true; el.classList.add("sel"); sfx("select",c.rank);
+  }
+  updatePreview(); updateButtons();
+}
+function updatePreview(){
+  var p=$("preview"), sel=selectedCards();
+  if(G.busy) return;
+  if(!sel.length){ p.innerHTML='<div class="hint">從手牌選 1～5 張，締結你的命運契約吧！</div>'; return; }
+  var ev=evaluate(sel), base=handBase(ev.type);
+  var name=ev.royal?"皇家同花順 👑":base.name;
+  var alias=ev.royal?"終焉王權":(HAND_TYPES[ev.type].alias||"");
+  p.innerHTML='<div class="hand-name">'+name+(alias?'<span class="alias">「'+alias+'」</span>':"")+'<span class="lv">Lv.'+base.level+'</span></div>'+
+    '<div id="chipsMult"><span class="chips">'+base.chips+'</span><span class="x">×</span><span class="mult">'+base.mult+'</span></div>';
+}
+function setChipsMult(chips, mult){
+  $("preview").innerHTML='<div class="hand-name" id="pvName">'+($("pvName")?$("pvName").innerHTML:"")+'</div>'+
+    '<div id="chipsMult"><span class="chips">'+fmt(chips)+'</span><span class="x">×</span><span class="mult">'+(Math.round(mult*10)/10)+'</span></div>';
+}
+function updateButtons(){
+  var sel=selectedCards().length;
+  $("playBtn").disabled = G.busy||G.over||sel===0||G.handsLeft<=0;
+  $("discardBtn").disabled = G.busy||G.over||sel===0||G.discardsLeft<=0;
+  $("playBtn").textContent = sel? "出牌・契約釋放！（"+sel+" 張）":"出牌・契約釋放！";
+  $("discardBtn").textContent = "棄牌（剩 "+G.discardsLeft+"）";
+  updateUndoUI();
+}
+function renderStats(){
+  $("blindTag").textContent="第 "+G.ante+" 大關 · "+(G.blind+1)+"/3";
+  $("blindTag").className="blind-tag"+(G.blind===2?" boss":"");
+  $("blindName").textContent = G.blind===2&&G.boss? G.boss.emoji+" "+G.boss.name : BLIND_NAMES[G.blind];
+  $("bossDesc").textContent = G.blind===2&&G.boss? G.boss.desc : "";
+  $("targetNum").textContent=fmt(G.target);
+  $("scoreNum").textContent=fmt(G.score);
+  $("scoreBar").style.width=Math.min(100, G.score/G.target*100)+"%";
+  $("statHands").textContent=G.handsLeft;
+  $("statDiscards").textContent=G.discardsLeft;
+  $("statMoney").textContent="$"+G.money;
+  $("statAnte").textContent=G.ante+(G.endless?" ∞":" / 8");
+}
+function mascotDesc(m){
+  var d=mascotDef(m), extra="";
+  if(d.scaling==="dragon") extra="（目前 ×"+(1+m.counter*0.2).toFixed(1)+"）";
+  if(d.scaling==="icecream") extra="（目前 +"+Math.max(0,100-m.counter*6)+" 籌碼）";
+  if(d.scaling==="popcorn") extra="（目前 +"+Math.max(0,20-m.counter*3)+" 倍率）";
+  if(d.scaling==="discardGrowth") extra="（目前 +"+Math.min(12,m.counter*2)+" 倍率）";
+  return d.desc+extra+(m.edition?" · "+EDITIONS[m.edition].name+"版："+EDITIONS[m.edition].desc:"");
+}
+function renderMascots(){
+  var row=$("mascotRow"); row.innerHTML="";
+  $("mascotSlots").textContent=G.mascots.length+" / "+G.mascotSlots;
+  G.mascots.forEach(function(m,i){
+    var d=mascotDef(m), el=document.createElement("div");
+    el.className="mascot r-"+d.rarity; el.dataset.idx=i;
+    el.innerHTML='<div class="face">'+d.emoji+'</div><div class="nm">'+d.name+'</div>'+
+      (m.edition?'<span class="ed" style="background:'+EDITIONS[m.edition].color+'">'+EDITIONS[m.edition].name+'</span>':"");
+    el.title=(d.title?"「"+d.title+"」":"")+d.name+"："+mascotDesc(m);
+    el.setAttribute("role","button"); el.setAttribute("aria-label","吉祥物 "+d.name);
+    el.addEventListener("click",function(){ toast(d.emoji+" "+(d.title?"「"+d.title+"」":"")+d.name+" — "+mascotDesc(m)); });
+    row.appendChild(el);
+  });
+  for(var i=G.mascots.length;i<G.mascotSlots;i++){
+    var e=document.createElement("div"); e.className="empty-slot"; e.textContent="契約空位"; row.appendChild(e);
+  }
+}
+function renderConsumables(){
+  var row=$("consumRow"); row.innerHTML="";
+  G.consumables.forEach(function(st,i){
+    var el=document.createElement("div"); el.className="consum";
+    el.innerHTML='<div class="face">'+st.emoji+'</div><div class="nm">'+st.name+'</div>';
+    el.title=st.desc;
+    el.setAttribute("role","button"); el.setAttribute("aria-label","使用封印 "+st.name);
+    el.addEventListener("click",function(){ useSticker(i); });
+    row.appendChild(el);
+  });
+  for(var i=G.consumables.length;i<G.consumSlots;i++){
+    var e=document.createElement("div"); e.className="empty-slot sm"; e.textContent="封印空位"; row.appendChild(e);
+  }
+}
+function renderAll(deal){ renderStats(); renderMascots(); renderConsumables(); renderHand(deal); }
+
+/* ================= 悔牌（收回上一手） =================
+   出牌/棄牌前先拍完整快照：分數、次數、手牌、牌堆、選牌、
+   金錢、吉祥物成長計數、牌型等級與統計一起還原，不會只還牌不還分。
+   只保留最近一步；悔過即清除，不能連續悔牌刷分。
+   買賣/重新進貨/用貼紙/進下一關後快照失效，避免狀態不一致。 */
+function takeSnapshot(kind,label){
+  G.undo={
+    kind:kind, label:label,
+    score:G.score, handsLeft:G.handsLeft, discardsLeft:G.discardsLeft,
+    money:G.money, hand:G.hand.slice(), drawPile:G.drawPile.slice(),
+    deck:G.deck.slice(), selected:Object.assign({},G.selected),
+    mascots:G.mascots.map(function(m){ return {id:m.id,edition:m.edition,counter:m.counter}; }),
+    consumables:G.consumables.slice(), levels:Object.assign({},G.levels),
+    stats:Object.assign({},G.stats), ante:G.ante, blind:G.blind,
+    target:G.target, boss:G.boss, handSize:G.handSize
+  };
+  updateUndoUI();
+}
+function clearUndo(){ if(G){ G.undo=null; updateUndoUI(); } }
+function updateUndoUI(){
+  var u=G&&G.undo;
+  var btn=$("undoBtn");
+  if(btn){
+    btn.disabled=!u||G.busy;
+    btn.textContent=u?("↩ 命運回溯：收回"+(u.kind==="play"?"出牌":"棄牌")):"↩ 命運回溯";
+    btn.title=u?("命運回溯（悔牌）：收回剛才的"+u.label+"，完整還原分數、次數與手牌")
+               :"出牌或棄牌後，可收回最近一步";
+  }
+  var sb=$("shopUndoBtn"); if(sb) sb.style.display=u?"":"none";
+  var eb=$("endUndoBtn"); if(eb) eb.style.display=u?"":"none";
+}
+function undoLast(){
+  if(!G||!G.undo||G.busy) return;
+  var u=G.undo;
+  cancelCelebration();
+  G.flowToken++;               /* 讓待開啟的商店/結算計時器失效 */
+  G.score=u.score; G.handsLeft=u.handsLeft; G.discardsLeft=u.discardsLeft;
+  G.money=u.money; G.hand=u.hand; G.drawPile=u.drawPile; G.deck=u.deck;
+  G.selected=u.selected; G.mascots=u.mascots; G.consumables=u.consumables;
+  G.levels=u.levels; G.stats=u.stats; G.ante=u.ante; G.blind=u.blind;
+  G.target=u.target; G.boss=u.boss; G.handSize=u.handSize;
+  G.undo=null; G.over=false; G.busy=false; G.shop=null; G.earnBreak=null;
+  $("shopOverlay").classList.remove("open");
+  $("endOverlay").classList.remove("open");
+  $("playedRow").innerHTML="";
+  $("stageMsg").textContent="↩ 命運已回溯，收回"+u.label+"，重新編織吧！";
+  hideClearBanner();
+  renderAll(false); updateButtons(); updateUndoUI();
+  sfx("undo");
+  toast("↩ 命運回溯完成："+u.label+"已收回，分數、次數與手牌都還原了");
+}
+
+/* ================= 回合流程 ================= */
+function targetFor(ante, blind){
+  var base = ante<=8 ? ANTE_BASE[ante-1] : Math.round(ANTE_BASE[7]*Math.pow(1.55, ante-8));
+  return Math.round(base*BLIND_MULT[blind]/10)*10;
+}
+function passiveSum(key){
+  var n=0; G.mascots.forEach(function(m){ var p=mascotDef(m).passive; if(p&&p[key]) n+=p[key]; });
+  return n;
+}
+function startRound(){
+  G.flowToken++; G.celebrating=false; G.pendingCeleb=null; hideClearBanner();
+  G.score=0; G.selected={}; G.over=false; G.busy=false; G.skipAnim=false;
+  clearUndo();
+  G.target=targetFor(G.ante,G.blind);
+  if(G.blind===2 && !G.boss) G.boss=BOSSES[Math.floor(Math.random()*BOSSES.length)];
+  if(G.blind!==2) G.boss=null;
+  G.handsLeft=Math.max(1,4+passiveSum("hands")+G.deckMods.hands);
+  G.discardsLeft=Math.max(0,3+passiveSum("discards")+G.deckMods.discards+(G.boss&&G.boss.discards?G.boss.discards:0));
+  G.handSize=8+passiveSum("handSize")+G.deckMods.handSize+(G.boss&&G.boss.handSize?G.boss.handSize:0);
+  G.drawPile=shuffle(G.deck.slice());
+  G.hand=[];
+  drawCards(G.handSize);
+  $("playedRow").innerHTML=""; $("stageMsg").textContent="";
+  renderAll(true);
+  if(G.blind===2) toast(G.boss.emoji+" Boss「"+G.boss.name+"」："+G.boss.desc);
+}
+function drawCards(n){
+  for(var i=0;i<n && G.drawPile.length;i++) G.hand.push(G.drawPile.pop());
+}
+function updateSortBtns(){
+  var r=$("sortRank"), u=$("sortSuit"); if(!r||!u) return;
+  r.classList.toggle("on",sortMode==="rank");
+  u.classList.toggle("on",sortMode==="suit");
+  r.setAttribute("aria-pressed",sortMode==="rank"?"true":"false");
+  u.setAttribute("aria-pressed",sortMode==="suit"?"true":"false");
+  r.textContent=(sortMode==="rank"?"✓ ":"")+"依點數排";
+  u.textContent=(sortMode==="suit"?"✓ ":"")+"依花色排";
+}
+function sortHand(by){
+  if(G.busy||G.over) return;
+  setSortMode(by);
+  applySort(); renderHand(false); sfx("sort");
+  toast(by==="suit"?"♥ 依花色排列（下一輪也照這樣排）":"🔢 依點數排列（下一輪也照這樣排）");
+}
+
+function discardSelected(){
+  if(G.busy||G.over) return;
+  var sel=selectedCards(); if(!sel.length||G.discardsLeft<=0) return;
+  takeSnapshot("discard","棄牌（"+sel.length+" 張）");
+  sel.forEach(function(c,i){ sfx("discardCard",{i:i,rank:c.rank}); });
+  G.mascots.forEach(function(m){ if(mascotDef(m).scaling==="discardGrowth") m.counter++; });
+  G.discardsLeft--;
+  G.hand=G.hand.filter(function(c){ return !G.selected[c.uid]; });
+  G.selected={};
+  drawCards(sel.length);
+  renderStats(); renderHand(true); updateButtons();
+  $("stageMsg").textContent="🧵 命運絲線重新編織，換了 "+sel.length+" 張新牌";
+}
+
+async function playSelected(){
+  if(G.busy||G.over) return;
+  var sel=selectedCards(); if(!sel.length||G.handsLeft<=0) return;
+  if(G.boss&&G.blind===2&&G.boss.mustFive&&sel.length!==5){ toast("🐰 五芒挑食兔：每次出牌必須剛好 5 張！"); return; }
+  var ev=evaluate(sel), base=handBase(ev.type);
+  takeSnapshot("play",(ev.royal?"皇家同花順":base.name)+"（"+sel.length+" 張）");
+  G.busy=true; G.skipAnim=false; G.handsLeft--; G.stats.handsPlayed++;
+  /* 把牌移到舞台 */
+  G.hand=G.hand.filter(function(c){ return !G.selected[c.uid]; });
+  G.selected={};
+  renderStats(); renderHand(false); updateButtons();
+  var row=$("playedRow"); row.innerHTML="";
+  var els={};
+  sel.slice().sort(function(a,b){return b.rank-a.rank;}).forEach(function(c,i){
+    var el=cardEl(c,{deal:true,delay:i*95}); row.appendChild(el); els[c.uid]=el;
+    if(ev.scoring.indexOf(c)<0) el.classList.add("dim");
+    sfx("cardPlay",{i:i,rank:c.rank});
+  });
+  $("preview").innerHTML='<div class="hand-name" id="pvName">'+(ev.royal?"皇家同花順 👑":base.name)+
+    '<span class="alias">「'+(ev.royal?"終焉王權":(HAND_TYPES[ev.type].alias||""))+'」</span><span class="lv">Lv.'+base.level+'</span></div>'+
+    '<div id="chipsMult"><span class="chips">'+base.chips+'</span><span class="x">×</span><span class="mult">'+base.mult+'</span></div>';
+  $("stageMsg").textContent="點舞台可加速結算 ⏩";
+  await sleep(430+sel.length*95);
+
+  var chips=base.chips, mult=base.mult, moneyGain=0;
+  var ctx={ type:ev.type, scoring:ev.scoring, maxCount:ev.maxCount, isFlush:ev.isFlush,
+            isStraight:ev.isStraight, discardsLeft:G.discardsLeft, handsLeft:G.handsLeft,
+            playedCount:sel.length, money:G.money, level:base.level,
+            mascotCount:G.mascots.length, consumableCount:G.consumables.length };
+  var retrigger = G.mascots.some(function(m){ return mascotDef(m).retriggerFirst; });
+  var retriggerFace = G.mascots.some(function(m){ return mascotDef(m).retriggerFace; });
+
+  async function applyResult(res, anchor, label){
+    if(!res) return false;
+    var parts=[];
+    if(res.chips){ chips+=res.chips; parts.push("+"+res.chips+" 籌碼"); }
+    if(res.mult){ mult+=res.mult; parts.push("+"+res.mult+" 倍率"); }
+    if(res.xmult){ mult*=res.xmult; parts.push("×"+res.xmult+" 倍率"); }
+    if(res.money){ moneyGain+=res.money; parts.push((res.money>0?"+$":"-$")+Math.abs(res.money)); }
+    if(!parts.length) return false;
+    floater(anchor,(label?label+" ":"")+parts.join(" "), res.xmult?"#ffd93c":res.mult?"#ff9ec4":res.money?"#ffe066":"#aee7ff");
+    setChipsMult(chips,mult);
+    sfx(res.xmult?"xmult":res.mult?"mult":res.money?"coin":"chip");
+    await sleep(430);
+    return true;
+  }
+
+  /* 逐張計分 */
+  var glassBreak=[];
+  for(var si=0; si<ev.scoring.length; si++){
+    var c=ev.scoring[si], el=els[c.uid];
+    var times=((si===0&&retrigger)||(retriggerFace&&c.rank>=11&&c.rank<=13))?2:1;
+    for(var t=0;t<times;t++){
+      el.classList.add("scoring");
+      if(isDebuffed(c)){
+        floater(el,"💤 不計分","#d8c8ee"); sfx("card"); await sleep(420);
+      }else{
+        chips+=cardChips(c);
+        floater(el,"+"+cardChips(c),"#aee7ff"); setChipsMult(chips,mult); sfx("scoreCard",{i:si,rank:c.rank});
+        sparkleAt(el, handTier(ev.type,0,0,base.mult));
+        await sleep(400);
+        if(c.enh==="bonus") await applyResult({chips:30},el,"✨");
+        else if(c.enh==="mult") await applyResult({mult:4},el,"🌈");
+        else if(c.enh==="gold") await applyResult({money:3},el,"🪙");
+        else if(c.enh==="glass"){
+          await applyResult({xmult:2},el,"💎");
+          if(Math.random()<0.25) glassBreak.push(c);
+        }
+        /* 吉祥物卡牌觸發 */
+        for(var mi=0;mi<G.mascots.length;mi++){
+          var m=G.mascots[mi], d=mascotDef(m);
+          if(d.card){
+            var r=d.card(c,ctx);
+            if(r){
+              var mel=$("mascotRow").children[mi];
+              if(mel){ mel.classList.remove("trigger"); void mel.offsetWidth; mel.classList.add("trigger"); }
+              await applyResult(r, el, d.emoji);
+            }
+          }
+        }
+      }
+      el.classList.remove("scoring");
+    }
+  }
+  /* 吉祥物牌型觸發 */
+  for(var mj=0;mj<G.mascots.length;mj++){
+    var mm=G.mascots[mj], dd=mascotDef(mm), res=null;
+    if(dd.scaling==="icecream"){ var v=Math.max(0,100-mm.counter*6); if(v>0) res={chips:v}; mm.counter++; }
+    else if(dd.scaling==="popcorn"){ var v2=Math.max(0,20-mm.counter*3); if(v2>0) res={mult:v2}; }
+    else if(dd.scaling==="dragon"){ mm.counter++; res={xmult:Math.round((1+mm.counter*0.2)*10)/10}; }
+    else if(dd.scaling==="discardGrowth"){ var v3=Math.min(12,mm.counter*2); if(v3>0) res={mult:v3}; }
+    else if(dd.hand) res=dd.hand(ctx);
+    if(mm.edition){
+      var ed=EDITIONS[mm.edition];
+      res=res||{};
+      if(ed.chips) res.chips=(res.chips||0)+ed.chips;
+      if(ed.mult) res.mult=(res.mult||0)+ed.mult;
+      if(ed.xmult) res.xmult=(res.xmult||1)*ed.xmult;
+    }
+    if(res && (res.chips||res.mult||res.xmult||res.money)){
+      var mel2=$("mascotRow").children[mj];
+      if(mel2){ mel2.classList.remove("trigger"); void mel2.offsetWidth; mel2.classList.add("trigger"); }
+      await applyResult(res, mel2||$("stage"), dd.emoji);
+    }
+  }
+  renderMascots();
+
+  var total=Math.round(chips*mult);
+  G.score+=total; G.stats.bestHand=Math.max(G.stats.bestHand,total);
+  if(moneyGain){ G.money=Math.max(0,G.money+moneyGain); G.stats.moneyEarned+=Math.max(0,moneyGain); }
+  $("stageMsg").textContent=fmt(chips)+" × "+(Math.round(mult*10)/10)+" = "+fmt(total)+" 分！"+(moneyGain?"（"+(moneyGain>0?"+$":"-$")+Math.abs(moneyGain)+"）":"");
+  var tier=handTier(ev.type,total,G.target,mult);
+  var scoringEls=ev.scoring.map(function(c){ return els[c.uid]; }).filter(Boolean);
+  finaleFX(tier,total,scoringEls);
+  if(tier>=4) sfx("boom"); else if(tier===3) sfx("xmult"); else if(tier===2) sfx("mult");
+  renderStats(); updatePreview();
+  await sleep(tier>=4?1050:750);
+
+  if(glassBreak.length){
+    glassBreak.forEach(function(bc){
+      G.deck=G.deck.filter(function(x){ return x.uid!==bc.uid; });
+      if(els[bc.uid]) els[bc.uid].style.opacity="0.25";
+    });
+    toast("💎 玻璃牌碎裂了，永久離開牌組…");
+    await sleep(500);
+  }
+
+  G.busy=false;
+  if(G.score>=G.target){ roundWin(); return; }
+  if(G.handsLeft<=0){ gameOver(false); return; }
+  drawCards(G.handSize-G.hand.length);
+  renderHand(true); updateButtons();
+}
+</script>
+<script>
+"use strict";
+/* ================= 過關 / 商店 ================= */
+function roundWin(){
+  G.over=true;
+  var reward=BLIND_REWARD[G.blind];
+  var handBonus=G.handsLeft;
+  var interest=Math.min(6, Math.floor(G.money/5));
+  var mascotMoney=0;
+  G.mascots.forEach(function(m){
+    var d=mascotDef(m);
+    if(d.endRound) mascotMoney+=d.endRound;
+    if(d.endRoundPerHand) mascotMoney+=d.endRoundPerHand*G.handsLeft;
+    if(d.scaling==="popcorn") m.counter++;
+  });
+  var total=reward+handBonus+interest+mascotMoney;
+  G.money+=total; G.stats.moneyEarned+=total;
+  var isFinal = G.ante===8 && G.blind===2 && !G.endless;
+  var level = isFinal?4:(G.blind===2?3:G.blind+1);
+  G.earnBreak={reward:reward,handBonus:handBonus,interest:interest,mascotMoney:mascotMoney,total:total};
+  renderStats(); updateButtons();
+  clearCelebration(level,"獎勵 +$"+total+" · 點畫面繼續（或按命運回溯收回這一手）");
+  var wait=[0,1500,1700,2100,2600][level];
+  scheduleAfterCelebration(isFinal?function(){ gameOver(true); }:openShop, wait);
+}
+function rollMascotItem(excludeIds){
+  var pool=MASCOTS.filter(function(m){
+    return excludeIds.indexOf(m.id)<0 && !G.mascots.some(function(o){return o.id===m.id;});
+  });
+  if(!pool.length) return null;
+  var roll=Math.random(), want= roll<0.55?"common": roll<0.90?"rare":"legend";
+  var sub=pool.filter(function(m){return m.rarity===want;});
+  if(!sub.length) sub=pool;
+  var def=sub[Math.floor(Math.random()*sub.length)];
+  var edition=null;
+  if(Math.random()<0.20){
+    var eds=Object.keys(EDITIONS);
+    edition=eds[Math.floor(Math.random()*eds.length)];
+  }
+  return { kind:"mascot", id:def.id, edition:edition, cost:def.cost+(edition?2:0), sold:false };
+}
+function rollShopItems(){
+  var items=[], used=[];
+  for(var i=0;i<2;i++){ var it=rollMascotItem(used); if(it){ items.push(it); used.push(it.id); } }
+  var types=shuffle(Object.keys(HAND_TYPES).slice());
+  items.push({ kind:"planet", type:types[0], cost:3, sold:false });
+  items.push({ kind:"planet", type:types[1], cost:3, sold:false });
+  var st=STICKERS[Math.floor(Math.random()*STICKERS.length)];
+  items.push({ kind:"sticker", id:st.id, cost:3, sold:false });
+  return items;
+}
+function openShop(){
+  G.shop={ items:rollShopItems(), rerolls:0 };
+  var e=G.earnBreak||{reward:0,handBonus:0,interest:0,mascotMoney:0,total:0};
+  $("shopSub").textContent="契約達成！先在命運商店補給，再挑戰下一關（第 "+G.ante+" 大關 · "+BLIND_NAMES[(G.blind+1)%3]+"）。";
+  $("earnLine").innerHTML="💰 過關獎勵 <b>$"+e.reward+"</b> ＋ 剩餘出牌 <b>$"+e.handBonus+"</b> ＋ 利息 <b>$"+e.interest+"</b>"+
+    (e.mascotMoney?" ＋ 契約夥伴 <b>$"+e.mascotMoney+"</b>":"")+" ＝ <b>$"+e.total+"</b>";
+  renderShop();
+  $("shopOverlay").classList.add("open");
+}
+function itemHTML(it){
+  if(it.kind==="mascot"){
+    var d=MASCOT_BY_ID[it.id];
+    return { cls:"r-"+d.rarity, tag:d.rarity==="legend"?"傳說契約":d.rarity==="rare"?"稀有契約":"契約吉祥物",
+      face:d.emoji, name:(d.title?"「"+d.title+"」":"")+d.name+(it.edition?" · "+EDITIONS[it.edition].name+"版":""),
+      desc:d.desc+(it.edition?"<br>"+EDITIONS[it.edition].name+"版："+EDITIONS[it.edition].desc:"") };
+  }
+  if(it.kind==="planet"){
+    var h=HAND_TYPES[it.type], lv=G.levels[it.type];
+    return { cls:"", tag:"星辰契約", face:h.pEmoji, name:h.planet+"契約卡",
+      desc:"升級「"+h.name+"」Lv."+lv+" → Lv."+(lv+1)+"<br>+"+h.upChips+" 籌碼、+"+h.upMult+" 倍率" };
+  }
+  var st=STICKERS.filter(function(s){return s.id===it.id;})[0];
+  return { cls:"", tag:"命運封印", face:st.emoji, name:st.name, desc:st.desc };
+}
+function canBuy(it){
+  if(it.sold||G.money<it.cost) return false;
+  if(it.kind==="mascot"&&G.mascots.length>=G.mascotSlots) return false;
+  if(it.kind==="sticker"&&G.consumables.length>=G.consumSlots) return false;
+  return true;
+}
+function renderShop(){
+  var grid=$("shopGrid"); grid.innerHTML="";
+  G.shop.items.forEach(function(it,i){
+    var info=itemHTML(it), el=document.createElement("div");
+    el.className="shop-item "+info.cls+(it.sold?" sold":"");
+    el.innerHTML='<span class="tag">'+info.tag+'</span><div class="face">'+info.face+'</div>'+
+      '<div class="nm">'+info.name+'</div><div class="ds">'+info.desc+'</div>';
+    var btn=document.createElement("button");
+    btn.type="button"; btn.className="btn btn-yellow price-btn";
+    btn.textContent="購買 $"+it.cost;
+    btn.disabled=!canBuy(it);
+    if(!it.sold&&G.money>=it.cost&&!canBuy(it)) btn.textContent="欄位已滿";
+    btn.addEventListener("click",function(){ buyItem(i); });
+    el.appendChild(btn); grid.appendChild(el);
+  });
+  var sell=$("sellArea");
+  if(G.mascots.length){
+    sell.innerHTML='<div style="font-weight:800;color:var(--gold-l);margin-top:4px">你的契約夥伴（可解除契約賣出）</div>';
+    var row=document.createElement("div"); row.className="sell-row";
+    G.mascots.forEach(function(m,i){
+      var d=mascotDef(m), chip=document.createElement("div"); chip.className="sell-chip";
+      chip.innerHTML="<span>"+d.emoji+" "+d.name+"</span>";
+      var b=document.createElement("button"); b.type="button";
+      b.textContent="賣 $"+sellValue(m);
+      b.addEventListener("click",function(){
+        clearUndo();
+        G.money+=sellValue(m); G.mascots.splice(i,1); sfx("coin");
+        renderShop(); renderMascots(); renderStats();
+      });
+      chip.appendChild(b); row.appendChild(chip);
+    });
+    sell.appendChild(row);
+  } else sell.innerHTML="";
+  $("shopMoney").textContent="💰 $"+G.money;
+  $("rerollBtn").textContent="🔀 重新進貨 $"+(3+G.shop.rerolls);
+  $("rerollBtn").disabled=G.money<3+G.shop.rerolls;
+  renderStats();
+}
+function buyItem(i){
+  var it=G.shop.items[i];
+  if(!canBuy(it)) return;
+  clearUndo();
+  G.money-=it.cost; it.sold=true; sfx("buy");
+  if(it.kind==="mascot"){
+    G.mascots.push(makeMascot(it.id,it.edition)); G.stats.mascotsBought++;
+    toast(MASCOT_BY_ID[it.id].emoji+" 「"+(MASCOT_BY_ID[it.id].title||"")+"」"+MASCOT_BY_ID[it.id].name+" 締結契約，加入隊伍！");
+  }else if(it.kind==="planet"){
+    G.levels[it.type]++;
+    toast(HAND_TYPES[it.type].pEmoji+" 「"+HAND_TYPES[it.type].name+"」升級到 Lv."+G.levels[it.type]+"！");
+  }else{
+    var st=STICKERS.filter(function(s){return s.id===it.id;})[0];
+    G.consumables.push(st);
+    toast(st.emoji+" 得到「"+st.name+"」，回牌桌選牌後點它施放封印");
+  }
+  renderShop(); renderMascots(); renderConsumables();
+}
+function nextBlind(){
+  $("shopOverlay").classList.remove("open");
+  G.blind++;
+  if(G.blind>2){ G.blind=0; G.ante++; }
+  G.boss=null;
+  startRound();
+}
+
+/* ================= 貼紙 ================= */
+function useSticker(i){
+  if(G.busy||G.over) return;
+  var st=G.consumables[i], sel=selectedCards();
+  if(!sel.length){ toast(st.emoji+" 先在手牌選 1～"+st.max+" 張，再點封印施放"); return; }
+  if(sel.length>st.max){ toast(st.emoji+"「"+st.name+"」最多選 "+st.max+" 張"); return; }
+  clearUndo();
+  if(st.id==="cut"){
+    var uids=sel.map(function(c){return c.uid;});
+    G.deck=G.deck.filter(function(c){ return uids.indexOf(c.uid)<0; });
+    G.hand=G.hand.filter(function(c){ return uids.indexOf(c.uid)<0; });
+    toast("✂️ 命運絲線已剪斷 "+sel.length+" 張牌，牌組變精實了！");
+  }else if(st.id==="copy"){
+    var src=sel[0];
+    var copy={uid:++cardSeq, rank:src.rank, suit:src.suit, enh:src.enh};
+    G.deck.push(copy); G.hand.push(copy);
+    toast("📋 複製了一張 "+rankLabel(src.rank)+suitOf(src).sym+"！");
+  }else{
+    sel.forEach(function(c){ c.enh=st.id; });
+    toast(st.emoji+" 封印完成！"+sel.length+" 張牌變成"+ENH[st.id].name+"牌");
+  }
+  G.consumables.splice(i,1);
+  G.selected={};
+  sfx("xmult");
+  renderConsumables(); renderHand(false);
+}
+
+/* ================= 結束 ================= */
+function gameOver(won){
+  G.over=true; G.busy=false;
+  if(!won) sfx("lose");
+  $("endEmoji").textContent=won?"🏆👑":"🥺💔";
+  $("endTitle").textContent=won?"幻夜牌王誕生！":"契約終焉…";
+  $("endSub").textContent=won
+    ? "你衝破了全部 8 大關，小丑與吉祥物們都在幻夜之下為你歡呼！"
+    : "倒在第 "+G.ante+" 大關「"+BLIND_NAMES[G.blind]+"」（"+fmt(G.score)+" / "+fmt(G.target)+" 分）。調整牌組再試一次吧！";
+  $("endStats").innerHTML=
+    '<div class="how"><span class="ic">🎴</span><b>出牌次數</b><p>'+G.stats.handsPlayed+' 次</p></div>'+
+    '<div class="how"><span class="ic">💥</span><b>單手最高分</b><p>'+fmt(G.stats.bestHand)+' 分</p></div>'+
+    '<div class="how"><span class="ic">🎭</span><b>契約吉祥物</b><p>招募過 '+G.stats.mascotsBought+' 隻 · 目前 '+G.mascots.length+' 隻</p></div>';
+  $("endlessBtn").style.display=won?"":"none";
+  $("endOverlay").classList.add("open");
+  updateButtons(); updateUndoUI();
+}
+
+/* ================= 說明 ================= */
+function renderHelp(){
+  var tb=$("handTableBody"); tb.innerHTML="";
+  HAND_ORDER.forEach(function(k){
+    var h=HAND_TYPES[k], base=G?handBase(k):{chips:h.chips,mult:h.mult,level:1};
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td><b>"+h.name+"</b>"+(h.alias?'<span class="alias">「'+h.alias+'」</span>':"")+"</td><td>Lv."+base.level+"</td>"+
+      '<td class="num">'+base.chips+'</td><td class="num">×'+base.mult+"</td>"+
+      "<td>+"+h.upChips+" 籌碼 / +"+h.upMult+" 倍率</td>";
+    tb.appendChild(tr);
+  });
+}
+
+/* ================= 初始化 ================= */
+var chosenDeck="normal";
+document.querySelectorAll("#deckPick .deck-opt").forEach(function(b){
+  b.addEventListener("click",function(){
+    document.querySelectorAll("#deckPick .deck-opt").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on"); chosenDeck=b.dataset.deck; sfx("select");
+  });
+});
+function startGame(){
+  freshGame(chosenDeck);
+  $("startOverlay").classList.remove("open");
+  $("endOverlay").classList.remove("open");
+  $("shopOverlay").classList.remove("open");
+  startRound();
+  toast("🌙 幻夜契約開始！第 1 大關目標 "+fmt(G.target)+" 分");
+}
+$("startBtn").addEventListener("click",startGame);
+$("againBtn").addEventListener("click",function(){
+  $("endOverlay").classList.remove("open");
+  $("startOverlay").classList.add("open");
+});
+$("endlessBtn").addEventListener("click",function(){
+  clearUndo();
+  G.endless=true; G.earnBreak={reward:5,handBonus:G.handsLeft,interest:Math.min(6,Math.floor(G.money/5)),mascotMoney:0,total:0};
+  G.earnBreak.total=G.earnBreak.reward+G.earnBreak.handBonus+G.earnBreak.interest;
+  G.money+=G.earnBreak.total;
+  $("endOverlay").classList.remove("open");
+  openShop();
+});
+$("playBtn").addEventListener("click",playSelected);
+["undoBtn","shopUndoBtn","endUndoBtn"].forEach(function(id){
+  $(id).addEventListener("click",undoLast);
+});
+document.addEventListener("click",function(e){
+  if(G&&G.celebrating&&G.pendingCeleb&&!e.target.closest("button")) finishCelebration();
+});
+$("discardBtn").addEventListener("click",discardSelected);
+$("sortRank").addEventListener("click",function(){ sortHand("rank"); });
+$("sortSuit").addEventListener("click",function(){ sortHand("suit"); });
+$("stage").addEventListener("click",function(){ if(G&&G.busy) G.skipAnim=true; });
+$("nextBtn").addEventListener("click",nextBlind);
+$("rerollBtn").addEventListener("click",function(){
+  var cost=3+G.shop.rerolls;
+  if(G.money<cost) return;
+  clearUndo();
+  G.money-=cost; G.shop.rerolls++; G.shop.items=rollShopItems(); sfx("card"); renderShop();
+});
+$("helpBtn").addEventListener("click",function(){ renderHelp(); $("helpOverlay").classList.add("open"); });
+$("helpClose").addEventListener("click",function(){ $("helpOverlay").classList.remove("open"); });
+$("helpOverlay").addEventListener("click",function(e){ if(e.target===this) this.classList.remove("open"); });
+["soundBtn","soundBtn2"].forEach(function(id){
+  $(id).addEventListener("click",function(){
+    soundOn=!soundOn; SETTINGS.soundOn=soundOn; saveSettings();
+    updateSoundBtn(); syncSettingsUI();
+    if(soundOn) sfx("select");
+  });
+});
+["musicBtn","musicBtn2"].forEach(function(id){
+  $(id).addEventListener("click",function(){
+    musicOn=!musicOn; SETTINGS.musicOn=musicOn; saveSettings();
+    if(musicOn){ startBGM(); toast("🎵 背景音樂開啟"); }
+    else { stopBGM(); toast("🔇 背景音樂關閉"); }
+    updateMusicBtn(); syncSettingsUI();
+  });
+});
+/* ---- 設定選單 ---- */
+function syncSettingsUI(){
+  $("setMaster").value=Math.round(SETTINGS.master*100);
+  $("setBgm").value=Math.round(SETTINGS.bgm*100);
+  $("setSfx").value=Math.round(SETTINGS.sfx*100);
+  $("setMasterVal").textContent=Math.round(SETTINGS.master*100)+"%";
+  $("setBgmVal").textContent=Math.round(SETTINGS.bgm*100)+"%";
+  $("setSfxVal").textContent=Math.round(SETTINGS.sfx*100)+"%";
+  $("setBgmOn").checked=!!musicOn;
+  $("setSfxOn").checked=!!soundOn;
+  document.querySelectorAll("#setFxSeg button").forEach(function(b){
+    b.classList.toggle("on",parseFloat(b.dataset.fx)===SETTINGS.fx);
+  });
+  document.querySelectorAll("#setSpeedSeg button").forEach(function(b){
+    b.classList.toggle("on",parseFloat(b.dataset.speed)===SETTINGS.speed);
+  });
+}
+function openSettings(){ syncSettingsUI(); $("settingsOverlay").classList.add("open"); }
+function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+["settingsBtn","settingsBtnStart","settingsBtnShop"].forEach(function(id){
+  $(id).addEventListener("click",function(){ ensureAudio(); openSettings(); });
+});
+$("settingsClose").addEventListener("click",closeSettings);
+$("settingsOverlay").addEventListener("click",function(e){ if(e.target===this) closeSettings(); });
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&$("settingsOverlay").classList.contains("open")) closeSettings();
+});
+[["setMaster","master"],["setBgm","bgm"],["setSfx","sfx"]].forEach(function(pair){
+  $(pair[0]).addEventListener("input",function(){
+    SETTINGS[pair[1]]=parseInt(this.value,10)/100;
+    saveSettings(); applyAudioSettings(); syncSettingsUI();
+  });
+});
+$("setBgmOn").addEventListener("change",function(){
+  musicOn=this.checked; SETTINGS.musicOn=musicOn; saveSettings();
+  if(musicOn) startBGM(); else stopBGM();
+  updateMusicBtn(); syncSettingsUI();
+});
+$("setSfxOn").addEventListener("change",function(){
+  soundOn=this.checked; SETTINGS.soundOn=soundOn; saveSettings();
+  updateSoundBtn(); syncSettingsUI();
+  if(soundOn) sfx("select");
+});
+document.querySelectorAll("#setFxSeg button").forEach(function(b){
+  b.addEventListener("click",function(){
+    SETTINGS.fx=parseFloat(b.dataset.fx); saveSettings(); syncSettingsUI();
+    burst(window.innerWidth/2,window.innerHeight/2,3,0.7); sfx("xmult");
+  });
+});
+document.querySelectorAll("#setSpeedSeg button").forEach(function(b){
+  b.addEventListener("click",function(){
+    SETTINGS.speed=parseFloat(b.dataset.speed); saveSettings(); syncSettingsUI(); sfx("select");
+  });
+});
+window.addEventListener("resize",fitHandCards);
+updateMusicBtn(); updateSoundBtn(); syncSettingsUI();
+/* 瀏覽器自動播放限制：第一次互動後才啟動 BGM */
+document.addEventListener("pointerdown",function(){ if(musicOn) startBGM(); },{ once:true });
+document.addEventListener("keydown",function(){ if(musicOn) startBGM(); },{ once:true });
+/* 先建一局當背景，讓開始畫面後面有牌桌 */
+freshGame("normal"); startRound();
+</script>
+</body>
+</html>
