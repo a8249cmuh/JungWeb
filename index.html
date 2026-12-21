@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的遊戲收藏</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px 16px;
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            background: #f4f6f9;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+        }
+
+        .game-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+        }
+
+        .game-card {
+            display: block;
+            padding: 22px;
+            background: white;
+            border-radius: 12px;
+            text-decoration: none;
+            color: #333;
+            border: 1px solid #e5e7eb;
+            transition: 0.2s;
+        }
+
+        .game-card:hover {
+            transform: translateY(-4px);
+            border-color: #7c9cff;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        .game-icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+
+        .game-name {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .game-desc {
+            font-size: 13px;
+            color: #999;
+            margin-top: 8px;
+        }
+
+        footer {
+            text-align: center;
+            color: #aaa;
+            font-size: 12px;
+            margin-top: 35px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🎮 我的遊戲收藏</h1>
+    <div class="subtitle">選擇你想玩的遊戲</div>
+
+    <div class="game-list" id="gameList"></div>
+
+    <footer>My Game Collection</footer>
+
+</div>
+
+<script>
+    // ==================================
+    // 遊戲管理區：新增或刪除遊戲只需修改這裡
+    // ==================================
+
+    const games = [
+        {
+            name: "3D 像素小恐龍跑酷",
+            file: "3D 像素小恐龍跑酷.html",
+            icon: "🦖",
+            desc: "3D 恐龍跑酷遊戲"
+        },
+        {
+            name: "3D 貪吃蛇遊戲",
+            file: "3D 貪吃蛇遊戲.html",
+            icon: "🐍",
+            desc: "3D 貪吃蛇挑戰"
+        },
+        {
+            name: "404",
+            file: "404.html",
+            icon: "🎯",
+            desc: "404 小遊戲"
+        },
+        {
+            name: "蛋糕",
+            file: "cake.html",
+            icon: "🎂",
+            desc: "蛋糕主題"
+        },
+        {
+            name: "撲克牌",
+            file: "cards.html",
+            icon: "🃏",
+            desc: "撲克牌遊戲"
+        },
+        {
+            name: "愛心",
+            file: "heart.html",
+            icon: "❤️",
+            desc: "愛心小作品"
+        },
+        {
+            name: "Jves",
+            file: "jves.html",
+            icon: "🎮",
+            desc: "互動小遊戲"
+        },
+        {
+            name: "貪吃蛇",
+            file: "snake.html",
+            icon: "🐍",
+            desc: "經典貪吃蛇"
+        }
+    ];
+
+    // ==================================
+    // 以下為自動產生網頁，不需要修改
+    // ==================================
+
+    const gameList = document.getElementById("gameList");
+
+    games.forEach(game => {
+
+        const card = document.createElement("a");
+
+        card.className = "game-card";
+        card.href = game.file;
+
+        const icon = document.createElement("div");
+        icon.className = "game-icon";
+        icon.textContent = game.icon;
+
+        const name = document.createElement("div");
+        name.className = "game-name";
+        name.textContent = game.name;
+
+        const desc = document.createElement("div");
+        desc.className = "game-desc";
+        desc.textContent = game.desc;
+
+        card.append(icon, name, desc);
+        gameList.appendChild(card);
+
+    });
+</script>
+
+</body>
+</html>
